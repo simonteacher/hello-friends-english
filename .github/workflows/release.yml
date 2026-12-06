@@ -28,6 +28,10 @@ jobs:
         run: npm ci
 
       - name: Generate native-speaker voices
+        continue-on-error: true
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
         run: |
           pip install edge-tts
           npm run voices
