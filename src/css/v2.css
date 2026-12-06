@@ -311,3 +311,17 @@ body.in-class .coin-fly.go { animation: coinFly2 1.2s ease-out; }
 .privacy-card .pv-row { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px dashed #eee6ff; font-size: 15px; line-height: 1.5; }
 .privacy-card .pv-row:last-child { border-bottom: 0; }
 .privacy-card .pv-row.ok b:first-child { color: #2b8a3e; }
+/* ---------- 패드(터치) ---------- */
+html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+body { -webkit-touch-callout: none; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+.rotate-hint { display: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate-hint { display: flex; position: fixed; inset: 0; z-index: 999; background: #fff6e5; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; }
+  .rotate-hint div { font-size: 140px; animation: rotHint 2s ease-in-out infinite; }
+  .rotate-hint b { font-size: 56px; font-weight: 400; color: var(--ink); }
+  .rotate-hint small { font-size: 32px; color: var(--ink-soft); }
+}
+@keyframes rotHint { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (pointer: coarse) {
+  .ft-input, .login-card input, .p-row input, .ai-make input { font-size: 20px; }
+}

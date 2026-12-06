@@ -235,18 +235,18 @@
     $('#admin').innerHTML = '<p class="empty">불러오는 중…</p>';
     let c = null;
     if (window.hf && window.hf.ai) { const r = await window.hf.ai.config(); if (r.ok) c = r.data; }
-    if (!c) { $('#admin').innerHTML = '<div class="p-card wide"><p>설치된 앱에서만 AI를 설정할 수 있어요.</p></div>'; return; }
+    if (!c) { $('#admin').innerHTML = '<div class="p-card wide"><p>AI 설정을 불러오지 못했어요.</p></div>'; return; }
     const opt = (sel, v, label) => `<option value="${v}" ${sel === v ? 'selected' : ''}>${label}</option>`;
     $('#admin').innerHTML = `
       <div class="p-card wide ai-status"><h3>상태</h3>
         <span class="pill ${c.chatReady ? 'ok' : ''}">💬 AI 대화 ${c.chatReady ? '사용 가능' : '키 없음'}</span>
         <span class="pill ${c.sttReady ? 'ok' : ''}">🎧 음성인식 ${c.sttReady ? '사용 가능' : c.sttProvider === 'off' ? '꺼짐 (목소리 안 보냄)' : 'OpenAI 키 필요'}</span>
         <span class="pill ${c.realtimeReady ? 'ok' : ''}">⚡ 실시간 음성 ${c.realtimeReady ? '켜짐' : c.realtime ? 'OpenAI 키 필요' : '꺼짐'}</span>
-        <span class="pill ok">🗣️ 원어민 음성 (무료 Edge 음성 → API 음성 → 컴퓨터 음성 순서)</span>
-        <span class="pill ok">📷 카메라: 이 컴퓨터 안에서만 분석 (전송 없음)</span>
+        <span class="pill ok">🗣️ ${c.web ? '수업 문장: 미리 만든 원어민 음성 · AI 대답: OpenAI 음성 또는 기기 음성' : '원어민 음성 (무료 Edge 음성 → API 음성 → 컴퓨터 음성 순서)'}</span>
+        <span class="pill ok">📷 카메라: 이 기기 안에서만 분석 (전송 없음)</span>
       </div>
       <div class="p-card"><h3>🔑 API 키</h3>
-        <p class="empty">키는 이 컴퓨터에 암호화되어 저장되고, 아이 화면에는 절대 보이지 않아요. 하나만 넣어도 돼요.</p>
+        <p class="empty">${c.web ? '키는 <b>이 패드에만</b> 저장되고 아이 화면에는 보이지 않아요. 관리자 비밀번호를 꼭 바꿔 주세요. (컴퓨터 프로그램보다는 보관이 덜 안전해요)' : '키는 이 컴퓨터에 암호화되어 저장되고, 아이 화면에는 절대 보이지 않아요.'} 하나만 넣어도 돼요.</p>
         <div class="p-row"><span>OpenAI<small>대화 + 음성인식 + 실시간 음성 (추천)</small></span><input type="password" id="k-openai" placeholder="${c.keys.openai || 'sk-...'}"></div>
         <div class="p-row"><span>Anthropic Claude<small>대화 (음성인식은 OpenAI 키 필요)</small></span><input type="password" id="k-anthropic" placeholder="${c.keys.anthropic || 'sk-ant-...'}"></div>
         <div class="p-row"><small>키 지우기</small><span><button class="btn-soft small" data-clear="openai">OpenAI</button><button class="btn-soft small" data-clear="anthropic">Claude</button></span></div>
@@ -255,7 +255,7 @@
         <div class="p-row"><span>대화 AI</span><select id="p-chat">${opt(c.chatProvider, 'auto', '자동')}${opt(c.chatProvider, 'openai', 'OpenAI')}${opt(c.chatProvider, 'anthropic', 'Claude')}</select></div>
         <div class="p-row"><span>아이 목소리 음성인식<small>끄면 목소리를 어디에도 보내지 않아요 (실시간 대화도 꺼짐)</small></span><select id="p-stt">${opt(c.sttProvider, 'auto', '켜기 (OpenAI)')}${opt(c.sttProvider, 'off', '끄기')}</select></div>
         <div class="p-row"><span>⚡ 실시간 음성 대화<small>OpenAI 키 필요 · 대답이 1초 안팎으로 빨라요 (요금은 더 나와요)</small></span><button class="switch ${c.realtime ? 'on' : ''}" id="p-rt"></button></div>
-        <div class="p-row"><span>선생님 목소리<small>새 문장(AI 대답)을 읽는 목소리</small></span><select id="p-tts">${opt(c.ttsProvider, 'auto', 'Edge 원어민 (무료)')}${opt(c.ttsProvider, 'openai', 'OpenAI')}${opt(c.ttsProvider, 'system', '컴퓨터 기본 음성')}</select></div>
+        <div class="p-row"><span>선생님 목소리<small>새 문장(AI 대답)을 읽는 목소리</small></span><select id="p-tts">${c.web ? `${opt(c.ttsProvider, 'auto', 'OpenAI (키 있을 때) → 기기 음성')}${opt(c.ttsProvider, 'system', '기기 기본 음성만')}` : `${opt(c.ttsProvider, 'auto', 'Edge 원어민 (무료)')}${opt(c.ttsProvider, 'openai', 'OpenAI')}${opt(c.ttsProvider, 'system', '컴퓨터 기본 음성')}`}</select></div>
         <details><summary>모델 이름 (고급)</summary>
           ${Object.entries(c.models).map(([k, v]) => `<div class="p-row"><span>${k}</span><input type="text" data-model="${k}" value="${esc(v)}"></div>`).join('')}
           <p class="empty">AI 회사가 모델 이름을 바꾸면 여기서 고쳐 주세요.</p></details>
@@ -266,7 +266,7 @@
         <p>· OpenAI: platform.openai.com → API keys &nbsp;· Claude: console.anthropic.com → API Keys</p>
         <p class="empty">사용한 만큼 요금이 나와요. 각 사이트에서 월 사용 한도를 정해 두시는 걸 추천해요.</p></div>
       <div class="p-card wide privacy-card"><h3>🔒 우리 아이 개인정보</h3>
-        <div class="pv-row ok"><b>📷 사진·영상</b><span>어디에도 보내지 않아요. 물건·색깔·웃는 얼굴 인식은 <b>이 컴퓨터 안에서만</b> 계산해요. AI 선생님에게는 “컵, 빨강, 웃는 중” 같은 <b>글자 메모</b>만 전달돼요.</span></div>
+        <div class="pv-row ok"><b>📷 사진·영상</b><span>어디에도 보내지 않아요. 물건·색깔·웃는 얼굴 인식은 <b>이 기기 안에서만</b> 계산해요. AI 선생님에게는 “컵, 빨강, 웃는 중” 같은 <b>글자 메모</b>만 전달돼요.</span></div>
         <div class="pv-row"><b>🎤 목소리</b><span>음성인식을 켜면 말한 소리가 OpenAI로 가서 글자로 바뀌어요. OpenAI는 API로 들어온 데이터를 <b>기본적으로 모델 학습에 쓰지 않아요</b>. 걱정되면 위에서 <b>끄기</b>를 고르세요 (말하기 대신 문장 누르기·글쓰기로 대화해요).</span></div>
         <div class="pv-row"><b>💬 대화 글자</b><span>OpenAI·Claude 모두 API 데이터는 기본적으로 학습에 쓰지 않아요. 아이 이름 외의 개인정보(주소·학교·전화번호)는 묻지 않도록 선생님에게 지시돼 있어요.</span></div>
         <div class="pv-row"><b>🚫 Gemini</b><span>Google Gemini API는 약관상 18세 미만 대상 앱에 쓸 수 없고, 무료 사용분은 Google 서비스 개선에 쓰일 수 있어서 이 앱에서는 뺐어요.</span></div>

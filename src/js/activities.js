@@ -510,7 +510,7 @@
     const useRealtime = S.AI.realtimeReady && !st._noRealtime && C.mic;
     const handsFree = C.opts.handsFree !== false && !!C.mic;
     const history = [];
-    C.setBoard(`<div class="ft"><div class="ft-head">${topic.emoji} ${esc(topic.title)} <span class="ft-live">● ${useRealtime ? '실시간 음성 AI' : 'AI LIVE'}</span>${vision ? '<span class="ft-eye" title="카메라는 이 컴퓨터 안에서만 분석해요">👀 보는 중 · 🔒</span>' : ''}<span class="ft-state"></span></div>
+    C.setBoard(`<div class="ft"><div class="ft-head">${topic.emoji} ${esc(topic.title)} <span class="ft-live">● ${useRealtime ? '실시간 음성 AI' : 'AI LIVE'}</span>${vision ? '<span class="ft-eye" title="카메라는 이 기기 안에서만 분석해요">👀 보는 중 · 🔒</span>' : ''}<span class="ft-state"></span></div>
       <div class="ft-chat"></div><div class="ft-chips"></div>
       <div class="ft-bar"><button class="ft-mic">🎤<span></span></button>${vision ? '<button class="btn-soft ft-show" title="카메라로 보여 주기">📷 보여 주기</button>' : ''}<input class="ft-input" placeholder="영어로 써도 돼요 (Enter)"/><button class="btn-soft ft-end">끝내기</button></div></div>`);
     const $b = (q) => C.ui.board.querySelector(q);
@@ -527,7 +527,7 @@
       (r.newWords || []).forEach((w) => window.HFStore && window.HFStore.addWord(w.w, { w: w.w, ko: w.ko, e: w.e, src: 'ai' }));
       if (r.suggestions && r.suggestions.length) setChips(r.suggestions);
     };
-    // 카메라는 이 컴퓨터 안에서만 분석 → AI에게는 '컵, 빨강, 웃는 중' 같은 글자 메모만 전달
+    // 카메라는 이 기기 안에서만 분석 → AI에게는 '컵, 빨강, 웃는 중' 같은 글자 메모만 전달
     const see = async () => { if (!vision) return ''; try { return (await window.HFVision.describe(C.ui.cam)).text; } catch (e) { return ''; } };
     let ended = false, turns = 0, finish;
     const done = new Promise((res, rej) => { finish = () => { if (!ended) { ended = true; res(); } }; C._rejectWait = () => rej(ABORT); });
@@ -689,7 +689,7 @@
     await C.say(rnd(HF.PHRASES.bye), { anim: 'wave' });
   };
 
-  // ---------------- 보여 주기 놀이 (카메라 → 이 컴퓨터 안에서만 판단, 인터넷 전송 없음) ----------------
+  // ---------------- 보여 주기 놀이 (카메라 → 이 기기 안에서만 판단, 인터넷 전송 없음) ----------------
   const WORD_KO = { red: '빨강', blue: '파랑', yellow: '노랑', green: '초록', orange: '주황', purple: '보라', happy: '행복한', hand: '손', 'teddy bear': '곰인형', ball: '공', book: '책', cup: '컵', bottle: '병', fruit: '과일', food: '음식', spoon: '숟가락', surprised: '놀란', scissors: '가위', clock: '시계', toothbrush: '칫솔' };
   A.showme = async (C, st) => {
     const V = window.HFVision;
@@ -698,7 +698,7 @@
     C.setBoard(`<div class="showme pop-in"><div class="sm-prompt"><span>${item.emoji}</span><b>${esc(item.say)}</b></div>
       <div class="sm-cam"><video autoplay muted playsinline></video><canvas class="sm-boxes"></canvas><div class="sm-flash"></div></div>
       <div class="sm-status">👀 선생님 눈 준비 중…</div>
-      <div class="sm-btns"><button class="btn-soft sm-skip">건너뛰기 ⏭</button></div><div class="sm-privacy">🔒 화면은 이 컴퓨터 안에서만 봐요 · 인터넷으로 보내지 않아요</div></div>`);
+      <div class="sm-btns"><button class="btn-soft sm-skip">건너뛰기 ⏭</button></div><div class="sm-privacy">🔒 화면은 이 기기 안에서만 봐요 · 인터넷으로 보내지 않아요</div></div>`);
     const $b = (q) => C.ui.board.querySelector(q);
     const status = (t) => { const el = $b('.sm-status'); if (el) el.innerHTML = t; };
     C.replayFn = () => C.say(item.say, { ko: item.ko });

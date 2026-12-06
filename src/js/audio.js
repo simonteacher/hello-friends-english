@@ -126,8 +126,8 @@
     },
     _pickVoice(kid) {
       const vs = speechSynthesis.getVoices().filter((v) => /^en(-|_)US/i.test(v.lang) || /^en/i.test(v.lang));
-      const female = /(aria|jenny|ava|zira|samantha|female|natural)/i;
-      const male = /(guy|andrew|david|mark|male)/i;
+      const female = /(aria|jenny|ava|zira|samantha|karen|moira|tessa|nicky|serena|female|natural|google us english)/i;
+      const male = /(guy|andrew|david|mark|aaron|fred|daniel|alex|tom|male)/i;
       const want = kid || this.teacher === 'emma' ? female : male;
       return vs.find((v) => want.test(v.name) && /natural|online/i.test(v.name)) || vs.find((v) => want.test(v.name)) || vs.find((v) => /en-US/i.test(v.lang)) || vs[0];
     },

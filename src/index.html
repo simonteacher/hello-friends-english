@@ -2,7 +2,17 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data: blob:; media-src 'self' file: blob: mediastream:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; connect-src 'self' file:" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data: blob:; media-src 'self' file: blob: mediastream:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; connect-src 'self' file: https://api.openai.com https://api.anthropic.com" />
+  <!-- 패드(아이패드·안드로이드 탭)용 -->
+  <meta name="viewport" content="width=1280, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#ff8a3d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Hello Friends" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="../assets/icon-apple.png" />
+  <link rel="icon" href="../assets/icon-192.png" />
   <title>Hello Friends 화상영어</title>
   <link rel="stylesheet" href="../assets/fonts/jua/jua.css" />
   <link rel="stylesheet" href="css/style.css" />
@@ -208,6 +218,9 @@
   <div class="update-toast" id="update-toast"></div>
   <div class="coin-fly" id="coin-fly"></div>
 
+  <div class="rotate-hint"><div>📱↻</div><b>패드를 가로로 돌려 주세요!</b><small>Hello Friends는 가로 화면에서 가장 잘 보여요</small></div>
+
+  <script src="js/web-bridge.js"></script>
   <script src="js/lessons.js"></script>
   <script src="js/content.js"></script>
   <script src="js/songs.js"></script>

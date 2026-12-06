@@ -278,7 +278,7 @@
         <div class="p-row"><span>내 얼굴 화면 (카메라)<small>저장·전송하지 않아요</small></span>${sw('camera')}</div>
         <div class="p-row"><span>마이크 (말하기 인식)<small>AI 키가 있을 때만 음성인식 서버로 보내요</small></span>${sw('mic')}</div>
         <div class="p-row"><span>효과음</span>${sw('sfx')}</div>
-        <div class="p-row"><span>👀 선생님이 카메라로 보기<small>카메라 화면은 이 컴퓨터 안에서만 분석해요 · 사진은 어디에도 보내지 않아요</small></span>${sw('vision')}</div>
+        <div class="p-row"><span>👀 선생님이 카메라로 보기<small>카메라 화면은 이 기기 안에서만 분석해요 · 사진은 어디에도 보내지 않아요</small></span>${sw('vision')}</div>
         <div class="p-row"><span>🎙️ 버튼 없이 대화하기<small>끄면 마이크 버튼을 눌러서 말해요</small></span>${sw('handsFree')}</div>
       </div>
       <div class="p-card"><h3>⏰ 시간 · 잠금</h3>

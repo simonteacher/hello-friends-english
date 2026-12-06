@@ -11,6 +11,13 @@ import sys
 
 import edge_tts
 
+# Windows 빌드 서버에서 한글 출력 때문에 멈추지 않도록
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 VOICE_DIR = os.path.join(ROOT, "assets", "voices")
 
