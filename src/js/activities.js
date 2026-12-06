@@ -122,7 +122,7 @@
   A.say = async (C, st) => {
     C.setBoard(showHTML(st.show));
     C.replayFn = () => C.say(st.say, { ko: st.ko });
-    await C.say(st.say, { ko: st.ko, anim: st.anim || 'nod' });
+    await C.say(st.say, { ko: st.ko, anim: st.anim || 'nod', caption: st.caption });
     await C.wait(350);
   };
 

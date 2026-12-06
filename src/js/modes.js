@@ -122,7 +122,7 @@
         <div class="word-legend"><span class="wl new">처음</span><span class="wl learning">배우는 중</span><span class="wl known">익혔어요</span><span class="sw-count">익힌 단어 ${nKnown} / ${L.words.length}</span></div>
         <div class="word-grid sight-grid">${L.words.map((x) => `<button class="wcard sw ${st(x)}" data-w="${esc(x.w)}"><b>${esc(x.w)}</b><small>${esc(x.ko)}</small></button>`).join('')}</div>
         <div class="li-note">👀 사이트워드는 그림으로 나타내기 어려운 자주 쓰는 단어(the, is, said…)예요. 소리 내서 풀어 읽기보다 <b>보자마자 읽는 것</b>이 목표예요. 단어를 누르면 선생님이 읽어 줘요.</div>`;
-      $$('.sw', box).forEach((b) => (b.onclick = () => { const x = L.words.find((y) => y.w === b.dataset.w); Voice.speak(HF.cap(x.w) + '!').then(() => Voice.speak(x.s)); }));
+      $$('.sw', box).forEach((b) => (b.onclick = () => { const x = L.words.find((y) => y.w === b.dataset.w); Voice.speak(x.say).then(() => Voice.speak(x.s)); }));
       $('#sw-new').onclick = () => { SFX.click(); const fresh = L.words.filter((x) => st(x) === 'new'); startSight(L, (fresh.length ? fresh : shuffle(L.words.filter((x) => st(x) !== 'known').concat(L.words))).slice(0, 4), true); };
       $('#sw-quiz').onclick = () => { SFX.click(); const seen = L.words.filter((x) => st(x) !== 'new'); startSight(L, shuffle(seen.length >= 3 ? seen : L.words).slice(0, 6), false); };
     } else if (listKind === 'song') {
@@ -193,18 +193,18 @@
   function sightSteps(L, picks, learn) {
     const steps = [];
     const mark = (x) => `<div class="sight-sent pop-in">${esc(x.s).replace(new RegExp(`\\b(${x.w.replace(/'/g, "'")})\\b`, 'i'), '<mark>$1</mark>')}</div>`;
-    picks.forEach((x) => S.addWord(x.w, { w: x.w, ko: x.ko, e: '👀', say: HF.cap(x.w) + '!', src: 'sight' }));
+    picks.forEach((x) => { const rec = S.addWord(x.w, { w: x.w, ko: x.ko, e: '👀', say: x.say, src: 'sight' }); if (rec && rec.src === 'sight') rec.say = x.say; });
     if (learn) picks.forEach((x) => {
-      const say = HF.cap(x.w) + '!';
-      steps.push({ type: 'say', say, ko: `${x.w} = ${x.ko}`, show: { big: x.w, sub: x.ko } });
+      const say = x.say;
+      steps.push({ type: 'say', say, caption: x.w, ko: `${x.w} = ${x.ko}`, show: { big: x.w, sub: x.ko } });
       steps.push({ type: 'say', say: x.s, ko: x.sko, show: { big: x.w, html: mark(x) } });
       steps.push({ type: 'repeat', say, target: x.w, show: { big: x.w }, ko: `따라 말해요: ${x.w}` });
     });
     shuffle(picks).forEach((x) => {
       const others = shuffle(L.words.filter((y) => y.w !== x.w)).slice(0, 2);
-      steps.push({ type: 'choose', sayList: [HF.PHRASES.findWord[0], HF.cap(x.w) + '!'], caption: '👂 잘 듣고 단어를 찾아요', ko: '들리는 단어를 찾아요!', answer: x.w, word: x.w, options: [x].concat(others).map((y) => ({ id: y.w, big: y.w })) });
+      steps.push({ type: 'choose', sayList: [HF.PHRASES.findWord[0], x.say], caption: '👂 잘 듣고 단어를 찾아요', ko: '들리는 단어를 찾아요!', answer: x.w, word: x.w, options: [x].concat(others).map((y) => ({ id: y.w, big: y.w })) });
     });
-    shuffle(picks).forEach((x) => steps.push({ type: 'flash', word: x.w, say: HF.cap(x.w) + '!', ko: x.ko }));
+    shuffle(picks).forEach((x) => steps.push({ type: 'flash', word: x.w, say: x.say, ko: x.ko }));
     return steps;
   }
   function startSight(L, picks, learn) {
