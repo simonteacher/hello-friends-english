@@ -698,7 +698,7 @@
     }
 
     // ===== ② 버튼 없는 연속 대화 (또는 눌러서 말하기) =====
-    let busy = false, paused = !handsFree, aiFails = 0, offlineWhy = '';
+    let busy = false, paused = !handsFree, aiFails = 0, offlineWhy = '', sttFails = 0, autoPaused = false;
     const teacherTurn = async (r) => {
       add('teacher', r.reply);
       history.push({ role: 'teacher', text: r.reply });
@@ -735,7 +735,11 @@
         kidTurnDone();
         if (!spoken) await C.say(text, { kid: true });
         await askAI(vision);
-      } catch (e) { if (e !== ABORT) console.error(e); } finally { busy = false; }
+      } catch (e) { if (e !== ABORT) console.error(e); } finally {
+        busy = false;
+        // 조용해서 잠깐 쉬던 중이어도, 대화가 이어지면 다시 듣기 시작
+        if (autoPaused && handsFree) { paused = false; autoPaused = false; }
+      }
     };
     const listenOnce = async () => {
       setState('듣는 중… 말해 보세요 🎙️', 'rec'); C.ui.pip.classList.add('listening');
@@ -745,7 +749,24 @@
       if (!cap.heard) return '';
       if (!S.AI.sttReady) return null;
       setState('알아듣는 중…', 'wait');
-      return (await S.transcribe(cap.wav)) || '';
+      try {
+        const t = await S.AI.call('stt', cap.wav);
+        sttFails = 0;
+        return (t || '').trim();
+      } catch (e) {
+        // 음성인식 오류는 '조용함'과 다르게 처리: 멈추지 않고 다시 들어요
+        sttFails++;
+        console.warn('stt', e.message);
+        if (sttFails >= 3) {
+          paused = true; autoPaused = true; sttFails = 0;
+          C.ui.notice && C.ui.notice('음성인식이 잘 안 돼요. 아래 문장을 누르거나 글로 써 주세요. (마이크 버튼을 누르면 다시 들어요)');
+          setChips(lastChips);
+        } else {
+          C.ui.notice && C.ui.notice('잘 못 알아들었어요. 한 번 더 말해 주세요!');
+          await new Promise((r) => setTimeout(r, 1200));
+        }
+        return null;
+      }
     };
     // 첫 인사
     history.push({ role: 'teacher', text: topic.opener });
@@ -760,7 +781,7 @@
     micBtn.onclick = () => {
       SFX.click();
       if (micBtn.dataset.state === 'rec') { listenRef.stop && listenRef.stop(); return; }
-      paused = !paused;
+      paused = !paused; autoPaused = false; sttFails = 0;
       if (paused) { listenRef.cancel && listenRef.cancel(); setState(handsFree ? '멈춤 (누르면 다시 들어요)' : '눌러서 말하기', 'pause'); }
     };
     // 듣기 반복
@@ -772,13 +793,13 @@
           await new Promise((r) => setTimeout(r, 250)); continue;
         }
         let text;
-        try { text = await listenOnce(); } catch (e) { break; }
+        try { text = await listenOnce(); } catch (e) { if (e === ABORT || !C.alive || ended) break; console.warn(e); await new Promise((r) => setTimeout(r, 800)); continue; }
         if (ended || !C.alive) break;
         if (text === null) continue;
         if (!text) {
           silentRounds++;
           if (silentRounds === 1) { try { await C.say(HF.PHRASES.listenAgain[0], { anim: 'nod' }); } catch (e) { break; } }
-          else if (silentRounds >= 2) { paused = true; silentRounds = 0; }
+          else if (silentRounds >= 2) { paused = true; autoPaused = true; silentRounds = 0; setChips(lastChips); }
           continue;
         }
         silentRounds = 0;

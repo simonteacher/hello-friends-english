@@ -101,6 +101,17 @@
     throw new Error('AI 응답을 이해하지 못했어요');
   }
   const msgText = (c) => (typeof c === 'string' ? c : (c && c.text) || '');
+  const think = (model, max) => (/gemini-3/i.test(model) ? { thinkingConfig: { thinkingLevel: max > 1000 ? 'low' : 'minimal' } } : {});
+  // 무료 등급에서 잠깐 '요청이 많아요(429)'가 나면 몇 초 쉬었다가 한 번 더
+  async function retry429(fn) {
+    try { return await fn(); } catch (e) {
+      if (!/^429\b/.test(String(e.message))) throw e;
+      const sec = Math.min(8, Math.max(2, +((String(e.message).match(/retry in ([\d.]+)s/i) || [])[1] || 3)));
+      await new Promise((r) => setTimeout(r, sec * 1000));
+      return fn();
+    }
+  }
+
 
   async function chatWith(p, req) {
     const m = load().models;
@@ -123,9 +134,9 @@
       const body = {
         systemInstruction: { parts: [{ text: sys }] },
         contents: msgs.map((x) => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })),
-        generationConfig: Object.assign({ maxOutputTokens: Math.max(max * 4, 2048) }, req.json ? { responseMimeType: 'application/json' } : {})
+        generationConfig: Object.assign({ maxOutputTokens: Math.max(max * 4, 2048) }, think(m.geminiChat, max), req.json ? { responseMimeType: 'application/json' } : {})
       };
-      const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.geminiChat)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body) });
+      const j = await retry429(() => jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.geminiChat)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body) }, 30000));
       out = ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('');
     } else {
       const j = await jfetch('https://api.anthropic.com/v1/messages', {
@@ -183,12 +194,12 @@
       fd.append('file', new Blob([wavBytes], { type: 'audio/wav' }), 'speech.wav');
       fd.append('model', load().models.groqStt); fd.append('language', 'en'); fd.append('response_format', 'json');
       fd.append('prompt', 'A young child is speaking simple English to a teacher.');
-      const j = await jfetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('groq') }, body: fd });
+      const j = await retry429(() => jfetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('groq') }, body: fd }, 20000));
       return (j.text || '').trim();
     }
     if (who === 'gemini') {
-      const body = { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: b64(wavBytes) } }, { text: 'Transcribe exactly what the child says in English. Output only the words. If there is no speech, output nothing.' }] }], generationConfig: { maxOutputTokens: 1024 } };
-      const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(load().models.geminiChat)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body) });
+      const body = { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: b64(wavBytes) } }, { text: 'Transcribe exactly what the child says in English. Output only the words. If there is no speech, output nothing.' }] }], generationConfig: Object.assign({ maxOutputTokens: 400 }, think(load().models.geminiChat, 100)) };
+      const j = await retry429(() => jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(load().models.geminiChat)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body) }, 20000));
       return ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('').trim();
     }
     const fd = new FormData();
@@ -196,7 +207,7 @@
     fd.append('model', load().models.openaiStt);
     fd.append('language', 'en');
     fd.append('prompt', 'A young child is speaking simple English to a teacher.');
-    const j = await jfetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd });
+    const j = await jfetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd }, 20000);
     return (j.text || '').trim();
   }
 

@@ -113,6 +113,17 @@ async function jfetch(url, opts, timeout = 45000) {
 }
 
 // ------------------------------- 대화 -------------------------------
+const think = (model, max) => (/gemini-3/i.test(model) ? { thinkingConfig: { thinkingLevel: max > 1000 ? 'low' : 'minimal' } } : {});
+// 무료 등급에서 잠깐 '요청이 많아요(429)'가 나면 몇 초 쉬었다가 한 번 더
+async function retry429(fn) {
+  try { return await fn(); } catch (e) {
+    if (!/^429\b/.test(String(e.message))) throw e;
+    const sec = Math.min(8, Math.max(2, +((String(e.message).match(/retry in ([\d.]+)s/i) || [])[1] || 3)));
+    await new Promise((r) => setTimeout(r, sec * 1000));
+    return fn();
+  }
+}
+
 // 메시지는 글자만 보냅니다. (아이 사진·영상은 이 프로그램에서 절대 인터넷으로 보내지 않음)
 const msgText = (c) => (typeof c === 'string' ? c : (c && c.text) || '');
 /** @param {{system:string, messages:{role:'user'|'assistant',content:string}[], json?:boolean, maxTokens?:number}} req */
@@ -141,11 +152,11 @@ async function chatWith(p, req) {
     const body = {
       systemInstruction: { parts: [{ text: sys }] },
       contents: req.messages.map((x) => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: msgText(x.content) }] })),
-      generationConfig: { maxOutputTokens: Math.max(max * 4, 2048), ...(req.json ? { responseMimeType: 'application/json' } : {}) }
+      generationConfig: { maxOutputTokens: Math.max(max * 4, 2048), ...think(m.geminiChat, max), ...(req.json ? { responseMimeType: 'application/json' } : {}) }
     };
-    const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.geminiChat)}:generateContent`, {
+    const j = await retry429(() => jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.geminiChat)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body)
-    });
+    }, 30000));
     out = ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('');
   } else {
     const j = await jfetch('https://api.anthropic.com/v1/messages', {
@@ -214,7 +225,7 @@ async function stt(wavBytes) {
     fd.append('model', load().models.openaiStt);
     fd.append('language', 'en');
     fd.append('prompt', 'A young child is speaking simple English to a teacher.');
-    const j = await jfetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd });
+    const j = await jfetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd }, 20000);
     return (j.text || '').trim();
   }
   if (p === 'groq') {
@@ -224,7 +235,7 @@ async function stt(wavBytes) {
     fd.append('language', 'en');
     fd.append('response_format', 'json');
     fd.append('prompt', 'A young child is speaking simple English to a teacher.');
-    const j = await jfetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('groq') }, body: fd });
+    const j = await retry429(() => jfetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('groq') }, body: fd }, 20000));
     return (j.text || '').trim();
   }
   if (p === 'gemini') {
@@ -233,11 +244,11 @@ async function stt(wavBytes) {
         { inlineData: { mimeType: 'audio/wav', data: buf.toString('base64') } },
         { text: 'Transcribe exactly what the child says in English. Output only the words. If there is no speech, output nothing.' }
       ] }],
-      generationConfig: { maxOutputTokens: 1024 }
+      generationConfig: { maxOutputTokens: 400, ...think(load().models.geminiChat, 100) }
     };
-    const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(load().models.geminiChat)}:generateContent`, {
+    const j = await retry429(() => jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(load().models.geminiChat)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body)
-    });
+    }, 20000));
     return ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('').trim().replace(/^"|"$/g, '');
   }
   throw new Error('NO_KEY');
