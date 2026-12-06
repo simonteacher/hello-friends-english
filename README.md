@@ -13,7 +13,7 @@ Windows 설치 파일(exe)로 배포되고, 새 버전을 올리면 **설치된 
 | 👨‍👩‍👧 **여러 아이** | 관리자가 아이 계정을 여러 개 만들 수 있고, 아이마다 기록·코인·플랜이 따로 저장돼요 |
 | 🤖 **AI API 키** | 관리자 → AI 설정에서 **Groq(무료) / OpenAI / Anthropic Claude / Google Gemini** 키를 넣어요. 키는 암호화되어 저장되고 아이 화면에는 보이지 않아요 |
 | 🎧 **실시간 원어민 선생님** | AI가 아이 말을 듣고(음성인식) 그 자리에서 대답해요. 틀린 문장은 부드럽게 고쳐 주고, 다음에 할 말도 추천해 줘요 |
-| 📶 **나이 대신 단계** | Level 1~5로만 나눴어요. 첫 로그인 때 **레벨 테스트**(10문제)로 실력에 맞는 단계를 추천해요 |
+| 📶 **나이 대신 단계** | Level 1~10으로만 나눴어요. 첫 로그인 때 **레벨 테스트**(10문제)로 실력에 맞는 단계를 추천해요 |
 | 🌟 **자유 학습** | 프리토킹 · 단어 학습 · 원서 따라 읽기 · AI 맞춤 수업 · 복습 · 노래방 |
 | 📊 **대시보드 · 학습 플랜** | 요일별 학습 플랜 짜기, 오늘의 할 일 체크, 7일 학습 시간 그래프, 5주 출석표, 단계별 진도, 단어장, **AI 학습 분석** |
 | 🔁 **AI 자동 복습** | 틀린 단어·배운 단어를 기억해서 **1·2·4·7·15·30일 간격**으로 다시 나와요. AI 키가 있으면 복습 단어로 새 예문을 만들어 줘요 |
@@ -52,21 +52,36 @@ Windows 설치 파일(exe)로 배포되고, 새 버전을 올리면 **설치된 
 > ⚠️ **Gemini 무료 키**는 보낸 대화·목소리를 Google이 서비스 개선에 쓰고 사람이 볼 수 있어요. 관리자 화면에 빨간 경고가 떠요. 또 Gemini 약관(유료 포함)에는 18세 미만 대상 앱 금지 조항이 있어요.
 >
 > 💡 추천: **OpenAI 키 하나**면 실시간 음성까지 모든 기능이 됩니다. 각 사이트에서 **월 사용 한도**를 꼭 정해 두세요.
-> · Groq(무료): console.groq.com → API Keys · OpenAI: platform.openai.com → API keys · Claude: console.anthropic.com → API Keys · Gemini: aistudio.google.com → Get API key
+> · [Groq 키 받기 (무료)](https://console.groq.com/keys) · [OpenAI 키 받기](https://platform.openai.com/api-keys) · [Claude 키 받기](https://console.anthropic.com/settings/keys) · [Gemini 키 받기](https://aistudio.google.com/apikey)
+> · 앱 안에서도 **관리자 → AI 설정**의 각 키 옆 "🔗 키 받기"를 누르면 바로 열려요
 >
 > AI 회사가 모델 이름을 바꾸면 **AI 설정 → 모델 이름(고급)** 에서 고칠 수 있어요.
 
 ---
 
-## 📚 단계 (Level 1~5)
+## 📚 단계 (Level 1~10)
 
-| 단계 | 내용 | 원서 · 프리토킹 |
-|---|---|---|
-| 🐣 Level 1 알파벳 | A~Z 보기·말하기·따라 그리기, ABC 노래 | I See Colors, Hello Animals! |
-| 🐥 Level 2 노래와 단어 | 인사·색깔·동물·과일·숫자·몸·하늘·가족, 동요 4곡 | On the Farm, Count with Me |
-| 🐤 Level 3 파닉스 | 글자 소리, 짧은 모음, 소리 합쳐 읽기 | Sam and the Bus, Ten Red Hens |
-| 🐦 Level 4 문장 말하기 | 기분, I like, I can, in/on/under, 날씨 | I Can Help!, A Rainy Day |
-| 🦅 Level 5 읽기와 대화 | 동화 + 이해 문제, 실전 대화 | The Brave Little Ant, The Moon Who Wanted to Play |
+| 단계 | 내용 | 원서 · 프리토킹 | 선생님 말 속도 |
+|---|---|---|---|
+| 🐣 Level 1 알파벳 ① | A~P 보기·말하기·따라 그리기 | I See Colors · 색깔 놀이 | 80% (아주 천천히) |
+| 🐥 Level 2 알파벳 ② | Q~Z, ABC 노래 | Hello, Animals! · 동물 친구 | 84% |
+| 🐤 Level 3 첫 단어 | 인사·색깔·동물·과일 | On the Farm · 내가 좋아하는 것 | 87% |
+| 🐔 Level 4 노래와 단어 | 숫자·몸·하늘·가족, 동요 | Count with Me · 우리 가족 | 90% |
+| 🐸 Level 5 글자 소리 | 파닉스, 짧은 모음 | Sam and the Bus · 오늘 하루 | 93% |
+| 🐢 Level 6 소리 합쳐 읽기 | 소리 합치기, 첫 읽기 | Ten Red Hens · 놀이 시간 | 96% |
+| 🐦 Level 7 문장 말하기 ① | 기분, I like, I can | I Can Help! · 학교와 유치원 | 99% |
+| 🐬 Level 8 문장 말하기 ② | in/on/under, 날씨 | A Rainy Day · 주말 계획 | 102% |
+| 🦉 Level 9 동화와 대화 ① | 동화 + 이해 문제 | The Brave Little Ant · 꿈과 장래희망 | 105% |
+| 🦅 Level 10 동화와 대화 ② | 실전 대화 | The Moon Who Wanted to Play · 만약에 놀이 | 108% (보통 속도) |
+
+> 선생님 말 속도는 단계에 맞춰 자동으로 바뀌어요(목소리 높낮이는 그대로). **설정 → 선생님 말하기 속도**에서 "더 천천히 / 단계에 맞게 / 조금 빠르게"로 바꿀 수 있어요.
+> 예전(5단계) 기록은 자동으로 새 단계로 옮겨져요 (예: Level 2 → Level 3).
+
+### ✏️ 프리토킹 고쳐 말하기
+1. **틀린 단어 표시**: `I ~~go~~ **went** to **the** park` 처럼 빨강(뺄 말)·초록(바른 말)으로 보여 줘요
+2. **한국어 한 줄 설명**: "어제 일이라서 go → went로 바꿔요"
+3. **바른 문장 따라 말하기**: 버튼을 누르면 선생님이 읽어 주고 → 아이가 따라 말하고 → 맞으면 코인 +3
+4. **자주 틀린 문장 모으기**: 대시보드 "✏️ 자주 틀린 문장"에 모이고, **복습** 때 다시 나와요
 
 수업 37개 · 원서 10권 · 프리토킹 주제 10개 · 단어 150여 개 (모두 직접 쓴 내용)
 
@@ -120,7 +135,7 @@ Windows 설치 파일(exe)로 배포되고, 새 버전을 올리면 **설치된 
 
 | 파일 | 내용 |
 |---|---|
-| `src/js/lessons.js` | 단계 수업 (Level 1~5) |
+| `src/js/lessons.js` | 단계 수업 (Level 1~10) |
 | `src/js/content.js` | 원서, 프리토킹 주제, 레벨 테스트, 버디, 상점 아이템, 배지 |
 | `src/js/songs.js` | 노래 |
 | `ai.js` | AI 연결 (기본 모델 이름, 목소리) |

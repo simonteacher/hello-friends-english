@@ -43,7 +43,7 @@
   // ================= 자유 학습 =================
   let freeLevel = null;
   function levelSeg(el, cur, onPick) {
-    el.innerHTML = [1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="${n === cur ? 'on' : ''}">Lv.${n}</button>`).join('');
+    el.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button data-n="${n}" class="${n === cur ? 'on' : ''}">Lv.${n}</button>`).join('');
     $$('button', el).forEach((b) => (b.onclick = () => { SFX.click(); onPick(+b.dataset.n); }));
   }
   renders.free = () => {
@@ -125,7 +125,7 @@
     const d = D();
     if (d.settings.vision && d.settings.camera && window.HFVision) window.HFVision.load();
     APP.runSession({
-      kind: 'talk', title: '프리토킹 · ' + topic.title, emoji: topic.emoji, noHello: true, noBye: true, back: 'list',
+      kind: 'talk', title: '프리토킹 · ' + topic.title, emoji: topic.emoji, noHello: true, noBye: true, back: 'list', level: topic.level,
       steps: [{ type: 'freetalk', topic, maxTurns: 12, ctx: { level: topic.level, teacher: d.settings.teacher, name: S.user().name } }]
     });
   }
@@ -134,7 +134,7 @@
   function startReading(book) {
     const vocab = [];
     APP.runSession({
-      kind: 'reading', ref: book.id, title: book.title, emoji: book.emoji, noHello: true, back: 'list',
+      kind: 'reading', ref: book.id, title: book.title, emoji: book.emoji, noHello: true, back: 'list', level: book.level,
       steps: vocab.concat([{ type: 'readalong', title: book.title, pages: book.pages }]),
       next: (() => { const same = HF.READERS.filter((r) => r.level === book.level); const i = same.indexOf(book); return same[i + 1] ? () => startReading(same[i + 1]) : null; })()
     });
@@ -165,9 +165,16 @@
     });
     return steps;
   }
+  // 자주 틀린 문장 → 틀린 곳 보여 주고, 바른 문장 따라 말하기
+  function mistakeSteps(list) {
+    if (!list.length) return [];
+    const steps = [{ type: 'say', say: HF.PHRASES.fixReview[0], ko: '전에 고쳐 본 문장을 다시 연습해요!', show: { emoji: '✏️' } }];
+    list.forEach((m) => steps.push({ type: 'repeat', say: m.fixed, target: m.fixed, mistake: true, ko: m.why ? '💡 ' + m.why : '바른 문장으로 말해 봐요', show: { html: `<div class="fix fix2 big"><div class="fix-diff">${SP.diffHTML(m.said, m.fixed)}</div></div>` } }));
+    return steps;
+  }
   function startWords(words, level) {
     APP.runSession({
-      kind: 'words', wordCount: words.length, title: `단어 학습 · Level ${level}`, emoji: '🧠', noHello: true, back: 'list',
+      kind: 'words', wordCount: words.length, title: `단어 학습 · Level ${level}`, emoji: '🧠', noHello: true, back: 'list', level,
       intro: HF.PHRASES.wordStart[0], introKo: '보고, 듣고, 따라 말해요!', steps: wordSteps(words)
     });
   }
@@ -178,12 +185,13 @@
     let words = S.dueWords(8);
     if (words.length < 4) words = words.concat(S.weakWords(8).filter((w) => !words.includes(w))).slice(0, 8);
     if (words.length < 4) words = words.concat(Object.values(d.words).sort((a, b) => (b.last || 0) - (a.last || 0)).filter((w) => !words.includes(w))).slice(0, 8);
-    if (words.length < 3) {
+    const mistakes = S.dueMistakes(3);
+    if (words.length < 3 && !mistakes.length) {
       APP.popup('<div class="pop-big">🌱</div><h3>아직 복습할 단어가 없어요</h3><p>수업이나 단어 학습을 하면 틀린 단어와 배운 단어가 여기 모여요. 정해진 날짜에 다시 나와서 오래 기억하게 도와줘요!</p>');
       return;
     }
     let sentences = null;
-    if (SP.AI.chatReady) {
+    if (SP.AI.chatReady && words.length) {
       APP.go('wait'); $('#wait-title').textContent = '선생님이 복습 문장을 만들고 있어요…';
       try {
         const items = await SP.reviewSentences(words.slice(0, 6), { level: d.level, teacher: d.settings.teacher, name: S.user().name });
@@ -192,7 +200,7 @@
     }
     APP.runSession({
       kind: 'review', title: '복습 시간', emoji: '🔁', back: 'home', noHello: true,
-      intro: HF.PHRASES.review[0], introKo: '배운 것을 다시 연습해요!', steps: wordSteps(words, { sentences })
+      intro: HF.PHRASES.review[0], introKo: '배운 것을 다시 연습해요!', steps: mistakeSteps(mistakes).concat(words.length ? wordSteps(words, { sentences }) : [])
     });
   };
 
@@ -205,7 +213,7 @@
     box.innerHTML = `<div class="ai-make">
         <div><b>나만을 위한 수업 만들기</b><p>${weak.length ? `자주 틀린 단어(${weak.map((w) => esc(w.w)).join(', ')})를 중심으로` : '지금 레벨에 맞는 재미있는 주제로'} AI 선생님이 새 수업을 만들어요.</p>
         <label>좋아하는 것 (선택) <input id="ai-interest" placeholder="예: 공룡, 축구, 공주, 우주" value="${esc(d.settings.interests || '')}"></label>
-        <label>레벨 <select id="ai-level">${[1, 2, 3, 4, 5].map((n) => `<option ${n === d.level ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+        <label>레벨 <select id="ai-level">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${n === d.level ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
         <button class="big-btn" id="ai-go" ${SP.AI.chatReady ? '' : 'disabled'}><span class="bb-ico">✨</span><b>만들기</b></button>
       </div>
       ${SP.AI.chatReady ? '' : '<div class="li-note">💡 관리자 계정 → AI 설정에서 API 키를 넣어 주세요. Groq는 무료예요!</div>'}
@@ -228,7 +236,7 @@
     };
   }
   function playAi(L) {
-    APP.runSession({ kind: 'ai', ref: L.id, title: L.title, emoji: L.emoji, intro: L.intro, introKo: L.introKo, steps: L.steps, back: 'list' });
+    APP.runSession({ kind: 'ai', ref: L.id, title: L.title, emoji: L.emoji, intro: L.intro, introKo: L.introKo, steps: L.steps, back: 'list', level: L.level });
   }
 
   // ================= 보여 주기 놀이 =================
@@ -241,7 +249,7 @@
     const items = shuffle(pool.length >= 3 ? pool : HF.SHOW.filter((x) => x.level <= level)).slice(0, 4);
     if (window.HFVision) window.HFVision.load();
     APP.runSession({
-      kind: 'show', title: '보여 주기 놀이', emoji: '📸', noHello: true, back: 'free',
+      kind: 'show', title: '보여 주기 놀이', emoji: '📸', noHello: true, back: 'free', level,
       intro: HF.PHRASES.showStart[0], introKo: '물건을 찾아서 카메라에 보여 줘요!',
       steps: items.map((item) => ({ type: 'showme', item, say: item.say }))
     });
@@ -249,16 +257,16 @@
 
   // ================= 레벨 테스트 =================
   APP.startPlacement = () => {
-    const score = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    const score = {};
     APP.runSession({
-      kind: 'placement', title: '레벨 테스트', emoji: '📝', noHello: true, noBye: true, back: 'home',
+      kind: 'placement', title: '레벨 테스트', emoji: '📝', noHello: true, noBye: true, back: 'home', level: 4,
       intro: HF.PHRASES.levelTest[0], introKo: '영어 실력을 알아봐요! 몰라도 괜찮아요.',
       steps: HF.PLACEMENT.map((q) => Object.assign({}, q, { ko: '정답을 골라요' })),
-      onStep: (st, firstTry) => { if (st.level && firstTry) score[st.level]++; },
+      onStep: (st, firstTry) => { if (st.level && firstTry) score[st.level] = (score[st.level] || 0) + 1; },
       onFinish: () => {
         let rec = 1;
-        for (let L = 1; L <= 5; L++) { if (score[L] === 2) rec = L + 1; else break; }
-        rec = Math.min(5, rec);
+        for (let L = 1; L <= LEVELS.length; L++) { if (score[L] >= 1) rec = L + 1; else break; }
+        rec = Math.min(LEVELS.length, rec);
         const d = D(); d.level = rec; d.placement = { date: S.today(), score, level: rec }; S.save();
         setTimeout(() => APP.popup(`<div class="pop-big">${LEVELS[rec - 1].emoji}</div><h3>추천 단계: Level ${rec}</h3><p>${LEVELS[rec - 1].name} 단계부터 시작해요! 단계는 언제든 바꿀 수 있어요.</p>`), 900);
       }
@@ -271,7 +279,8 @@
     const sw = (k) => `<button class="switch ${s[k] ? 'on' : ''}" data-sw="${k}"></button>`;
     $('#settings').innerHTML = `
       <div class="p-card"><h3>⚙️ 수업 설정</h3>
-        <div class="p-row"><span>현재 단계</span><select id="s-level">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === d.level ? 'selected' : ''}>${lvName(n)} ${LEVELS[n - 1].name}</option>`).join('')}</select></div>
+        <div class="p-row"><span>현재 단계</span><select id="s-level">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option value="${n}" ${n === d.level ? 'selected' : ''}>${lvName(n)} ${LEVELS[n - 1].name}</option>`).join('')}</select></div>
+        <div class="p-row"><span>🐢 선생님 말하기 속도<small>단계가 올라갈수록 조금씩 빨라져요 · 지금 Level ${d.level}: ${Math.round(Voice.setLevel(d.level) * 100)}%</small></span><select id="s-speed">${[[0.9, '더 천천히'], [1, '단계에 맞게 (추천)'], [1.1, '조금 빠르게']].map(([v, t]) => `<option value="${v}" ${(+s.speechMul || 1) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="p-row"><span>선생님</span><div class="seg" id="s-teacher"><button data-v="emma" class="${s.teacher === 'emma' ? 'on' : ''}">Emma 🇺🇸</button><button data-v="tom" class="${s.teacher === 'tom' ? 'on' : ''}">Tom 🇨🇦</button></div></div>
         <div class="p-row"><span>영어 자막</span>${sw('enSub')}</div>
         <div class="p-row"><span>한국어 자막<small>익숙해지면 꺼 주세요</small></span>${sw('koSub')}</div>
@@ -291,7 +300,8 @@
     $$('[data-sw]').forEach((b) => (b.onclick = () => { const k = b.dataset.sw; s[k] = !s[k]; b.classList.toggle('on', s[k]); S.save(); APP.applySettings(); SFX.click(); }));
     $$('#s-teacher button').forEach((b) => (b.onclick = () => { s.teacher = b.dataset.v; $$('#s-teacher button').forEach((x) => x.classList.toggle('on', x === b)); S.save(); APP.applySettings(); }));
     $('#s-limit').onchange = (e) => { s.limit = +e.target.value; S.save(); };
-    $('#s-level').onchange = (e) => { d.level = +e.target.value; S.save(); };
+    $('#s-speed').onchange = (e) => { s.speechMul = +e.target.value; S.save(); APP.applySettings(); renders.settings(); Voice.speak(HF.PHRASES.hello[1]); };
+    $('#s-level').onchange = (e) => { d.level = +e.target.value; S.save(); APP.applySettings(); renders.settings(); };
     $('#s-placement').onclick = () => APP.startPlacement();
   };
 })();

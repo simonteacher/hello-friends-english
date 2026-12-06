@@ -47,13 +47,13 @@
   function defaultData(level) {
     return {
       settings: { teacher: 'emma', buddy: null, koSub: true, enSub: true, camera: true, mic: true, sfx: true, limit: 0, unlockAll: false, vision: true, handsFree: true },
-      level: level || 1, placement: null,
+      level: level || 1, placement: null, lv10: true,
       progress: {}, stickers: [], coins: 0, xp: 0, badges: [],
       owned: { buddies: ['dino', 'bunny', 'kitty'], items: [] },
       equip: { hat: null, face: null, hand: null, back: null, bg: null },
       words: {}, reads: {}, talkTurns: 0,
       usage: {}, log: {}, history: [], plan: clone(DEFAULT_PLAN), planBonus: {},
-      aiLessons: [], aiNote: null
+      aiLessons: [], aiNote: null, mistakes: []
     };
   }
 
@@ -119,6 +119,7 @@
     const def = defaultData();
     Object.keys(def).forEach((x) => { if (d[x] === undefined) d[x] = def[x]; });
     d.settings = Object.assign(def.settings, d.settings);
+    if (!d.lv10) { d.level = Math.min(10, Math.max(1, (d.level || 1) * 2 - 1)); d.lv10 = true; } // 5단계 → 10단계로 옮기기
     return d;
   }
   const save = () => { persist(); listeners.forEach((f) => f()); };
@@ -168,7 +169,7 @@
     const conds = {
       first: done >= 1, lesson10: done >= 10, streak3: s >= 3, streak7: s >= 7, words30: learned >= 30, words100: learned >= 100,
       reader: readN >= 5, talker: d.talkTurns >= 20, plan: Object.keys(d.planBonus).length >= 1, rich: d.coins >= 300, perfect: perfect >= 10,
-      level5: HF.LEVELS[4].lessons.some((l) => d.progress[l.id] && d.progress[l.id].done)
+      level5: HF.LEVELS[HF.LEVELS.length - 1].lessons.some((l) => d.progress[l.id] && d.progress[l.id].done)
     };
     const got = [];
     Object.entries(conds).forEach(([k, v]) => { if (v && !d.badges.includes(k)) { d.badges.push(k); got.push(k); } });
@@ -210,6 +211,36 @@
     return Object.values(d.words).filter((w) => w.wrong > 0).sort((a, b) => (b.wrong - b.right) - (a.wrong - a.right)).slice(0, max);
   }
 
+  // ---------------- 자주 틀리는 문장 모음 ----------------
+  const keyOf = (t) => String(t).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  function addMistake(said, fixed, why) {
+    const d = data(); if (!d || !fixed || keyOf(said) === keyOf(fixed)) return null;
+    d.mistakes = d.mistakes || [];
+    let m = d.mistakes.find((x) => keyOf(x.fixed) === keyOf(fixed));
+    if (m) { m.count++; m.said = said; m.why = why || m.why; m.box = 0; m.due = Date.now(); }
+    else { m = { id: 'm' + Date.now().toString(36), said, fixed, why: why || '', count: 1, box: 0, due: Date.now(), right: 0, first: today() }; d.mistakes.push(m); }
+    m.last = today();
+    if (d.mistakes.length > 200) d.mistakes.sort((a, b) => b.count - a.count).splice(200);
+    save();
+    return m;
+  }
+  function mistakeResult(text, ok) {
+    const d = data(); if (!d || !d.mistakes) return;
+    const m = d.mistakes.find((x) => keyOf(x.fixed) === keyOf(text));
+    if (!m) return;
+    if (ok) { m.right++; m.box = Math.min(6, m.box + 1); m.due = Date.now() + GAPS[m.box] * DAY; }
+    else { m.box = 0; m.due = Date.now() + 10 * 60000; }
+    save();
+  }
+  function dueMistakes(max = 3) {
+    const d = data(); if (!d || !d.mistakes) return [];
+    return d.mistakes.filter((m) => m.due <= Date.now() && m.box < 4).sort((a, b) => b.count - a.count || a.box - b.box).slice(0, max);
+  }
+  function topMistakes(max = 6) {
+    const d = data(); if (!d || !d.mistakes) return [];
+    return d.mistakes.slice().sort((a, b) => b.count - a.count || (b.last > a.last ? 1 : -1)).slice(0, max);
+  }
+
   // ---------------- 학습 플랜 ----------------
   function todayPlan(date = new Date()) {
     const d = data(); if (!d) return [];
@@ -232,7 +263,7 @@
   window.HFStore = {
     init, login, logout, createUser, setPassword, deleteUser, students, user, isAdmin, view, data, save, onChange,
     addMinutes, minutesToday, logActivity, streak, reward, onReward, onBadge, checkBadges, levelOf, xpFor,
-    addWord, wordResult, wordInfo, dueWords, weakWords, todayPlan, checkPlanBonus, TASKS, today,
+    addWord, wordResult, wordInfo, dueWords, weakWords, todayPlan, addMistake, mistakeResult, dueMistakes, topMistakes, checkPlanBonus, TASKS, today,
     get lastUser() { return db && db.lastUser; }, users: () => db.users
   };
 })();

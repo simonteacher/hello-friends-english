@@ -229,6 +229,16 @@
   ];
   const SHOW_MISS = ["Hmm, I can't see it yet. Hold it close to the camera!", 'Almost! Try showing it to me again.'];
 
+  // ---------- 10단계에 맞게 다시 배치 (책·주제·테스트는 쉬운 순서대로 1~10단계) ----------
+  READERS.forEach((b, i) => { b.level = i + 1; });
+  TOPICS.forEach((t, i) => { t.level = i + 1; });
+  PLACEMENT.forEach((q, i) => { q.level = i + 1; });
+  [1, 2, 3, 4, 5].forEach((old) => {
+    const items = SHOW.filter((x) => x.level === old && !x._lv);
+    const half = Math.ceil(items.length / 2);
+    items.forEach((x, i) => { x.level = old * 2 - 1 + (i < half ? 0 : 1); x._lv = true; });
+  });
+
   // 음성 생성 목록에 추가
   SHOW.forEach((x) => { HF._extraTeacher.push(x.say); HF._extraTeacher.push(x.yes); HF._extraTeacher.push(HF.cap(x.word) + '!'); });
   SHOW_MISS.forEach((x) => HF._extraTeacher.push(x));
@@ -238,7 +248,7 @@
     t.turns.forEach((x) => { HF._extraTeacher.push(x.say); if (x.reply) HF._extraTeacher.push(x.reply); x.options.filter((o) => o.ok).forEach((o) => HF._extraKid.push(o.text)); });
   });
   PLACEMENT.forEach((q) => HF._extraTeacher.push(q.say));
-  HF.WORDS[1].concat(HF.WORDS[2], HF.WORDS[3], HF.WORDS[4], HF.WORDS[5]).forEach((w) => HF._extraTeacher.push(w.say));
+  Object.values(HF.WORDS).forEach((arr) => arr.forEach((w) => HF._extraTeacher.push(w.say)));
 
   Object.assign(HF, { READERS, TOPICS, PLACEMENT, BUDDIES, ITEMS, BADGES, SHOW, SHOW_MISS });
   if (typeof module !== 'undefined' && module.exports) module.exports = HF;

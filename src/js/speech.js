@@ -127,13 +127,47 @@
     return { words, score };
   }
 
+  /** 아이 문장 → 바른 문장: 단어별로 빠진/바뀐/더해진 부분 찾기 */
+  function diffWords(said, fixed) {
+    const A = String(said).split(/\s+/).filter(Boolean), B = String(fixed).split(/\s+/).filter(Boolean);
+    const n = (w) => canon(norm(w)[0] || '');
+    const dp = Array.from({ length: A.length + 1 }, () => new Array(B.length + 1).fill(0));
+    for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--) dp[i][j] = n(A[i]) && n(A[i]) === n(B[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    const out = []; let i = 0, j = 0;
+    while (i < A.length && j < B.length) {
+      if (n(A[i]) && n(A[i]) === n(B[j])) { out.push({ t: B[j], k: 'same' }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ t: A[i], k: 'del' }); i++; }
+      else { out.push({ t: B[j], k: 'ins' }); j++; }
+    }
+    while (i < A.length) out.push({ t: A[i++], k: 'del' });
+    while (j < B.length) out.push({ t: B[j++], k: 'ins' });
+    // 바뀐 부분은 '틀린 말 → 바른 말' 짝으로 보이게 섞기 (like apple → like→likes, apple→apples)
+    const res = []; let k = 0;
+    while (k < out.length) {
+      if (out[k].k === 'same') { res.push(out[k++]); continue; }
+      const dels = [], ins = [];
+      while (k < out.length && out[k].k !== 'same') (out[k].k === 'del' ? dels : ins).push(out[k++]);
+      for (let m = 0; m < Math.max(dels.length, ins.length); m++) { if (dels[m]) res.push(dels[m]); if (ins[m]) res.push(ins[m]); }
+    }
+    return res;
+  }
+  function diffHTML(said, fixed) {
+    const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    return diffWords(said, fixed).map((x) => (x.k === 'del' ? `<del>${e(x.t)}</del>` : x.k === 'ins' ? `<ins>${e(x.t)}</ins>` : `<span>${e(x.t)}</span>`)).join(' ');
+  }
+
   // ---------------- AI 선생님 ----------------
   const LEVEL_GUIDE = {
-    1: 'The child is an absolute beginner (alphabet stage). Use 1-5 word sentences, very common words only.',
-    2: 'The child knows basic words (colors, animals, numbers). Use short sentences of 3-6 words.',
-    3: 'The child is learning phonics and can read simple CVC words. Use simple sentences up to 7 words.',
-    4: 'The child can say short sentences like "I like...", "I can...". Use simple sentences up to 9 words.',
-    5: 'The child can read short stories. Use natural but simple English, up to 12 words per sentence.'
+    1: 'The child is an absolute beginner learning the alphabet. Use 1-4 word sentences, very common words only. Speak very slowly.',
+    2: 'The child knows some letters. Use 2-5 word sentences with very common words. Speak slowly.',
+    3: 'The child knows a few words (hello, colors, animals, fruits). Use short sentences of 3-6 words.',
+    4: 'The child knows basic words (numbers, body, family). Use short sentences of 3-6 words.',
+    5: 'The child is learning letter sounds (phonics). Use simple sentences up to 7 words.',
+    6: 'The child can read simple CVC words. Use simple sentences up to 7 words.',
+    7: 'The child can say short sentences like "I like...", "I can...". Use simple sentences up to 8 words.',
+    8: 'The child can describe place, weather and colors in short sentences. Use simple sentences up to 9 words.',
+    9: 'The child can read short stories and answer questions. Use natural but simple English, up to 11 words per sentence.',
+    10: 'The child can read longer stories and talk about past events. Use natural simple English, up to 13 words per sentence.'
   };
   function persona(ctx) {
     const t = HF.TEACHERS[ctx.teacher] || 'Emma';
@@ -150,7 +184,8 @@ Never talk about the child's body, looks or clothes, and never guess identity, a
   async function talkReply(history, ctx) {
     const sys = persona(ctx) + `
 Topic: ${ctx.topic || 'free conversation'}.
-Return JSON: {"reply": "your spoken English reply", "ko": "natural Korean translation of reply", "suggestions": ["3 short example answers the child could say next, at their level"], "correction": "if the child's last sentence had an error, the corrected English sentence, else empty", "newWords": [{"w":"useful English word from this turn","ko":"Korean meaning","e":"one emoji"}]}
+Return JSON: {"reply": "your spoken English reply", "ko": "natural Korean translation of reply", "suggestions": ["3 short example answers the child could say next, at their level"], "correction": "if the child's last sentence had a grammar or word error, the corrected English sentence (keep the child's meaning, change as little as possible), else empty", "why": "if there is a correction: ONE short, kind Korean sentence a child understands explaining the change, e.g. '어제 일이라서 go → went로 바꿔요', else empty", "newWords": [{"w":"useful English word from this turn","ko":"Korean meaning","e":"one emoji"}]}
+Do not correct tiny things like a missing period or capital letter.
 newWords: at most 2, only words appropriate for level ${ctx.level}.`;
     const msgs = history.slice(-12).map((m, i, arr) => ({
       role: m.role === 'kid' ? 'user' : 'assistant',
@@ -160,7 +195,7 @@ newWords: at most 2, only words appropriate for level ${ctx.level}.`;
     const r = await AI.call('chat', { system: sys, messages: msgs, json: true, maxTokens: 500 });
     return {
       reply: String(r.reply || "That's great! Tell me more!").slice(0, 300),
-      ko: String(r.ko || ''), correction: String(r.correction || ''),
+      ko: String(r.ko || ''), correction: String(r.correction || ''), why: String(r.why || ''),
       suggestions: (Array.isArray(r.suggestions) ? r.suggestions : []).slice(0, 3).map(String),
       newWords: (Array.isArray(r.newWords) ? r.newWords : []).filter((x) => x && x.w).slice(0, 2)
     };
@@ -178,7 +213,7 @@ Allowed steps (use only these shapes):
 {"type":"choose","say":"Question in English","ko":"Korean","answer":"id of correct option","options":[{"id":"apple","emoji":"🍎","label":"apple"},{"id":"dog","emoji":"🐶","label":"dog"},{"id":"sun","emoji":"☀️","label":"sun"}]}
 {"type":"talk","say":"Teacher question","ko":"Korean","options":[{"text":"Good answer","ok":true},{"text":"Another good answer","ok":true},{"text":"Silly wrong answer","ok":false}],"reply":"Teacher reaction"}
 {"type":"story","title":"Story title","say":"Let's read a story! Listen carefully.","ko":"이야기를 읽어요!","pages":[{"text":"Sentence","emoji":"🐱","ko":"Korean"}]}
-Use a story only for level 3 or higher (3-6 pages). Every option needs an emoji. Each choose must have exactly one correct answer.`;
+Use a story only for level 5 or higher (3-6 pages). Every option needs an emoji. Each choose must have exactly one correct answer.`;
     const r = await AI.call('chat', { system: sys, messages: [{ role: 'user', content: 'Please make my lesson.' }], json: true, maxTokens: 3000 });
     return validateLesson(r, ctx.level);
   }
@@ -258,9 +293,9 @@ Return JSON: {"summary":"2-3 sentence Korean summary of progress","strengths":["
   /** 실시간 대화용: 다음에 할 말 추천 + 문장 교정 (화면 표시용) */
   async function coach(history, ctx) {
     const sys = `You help a Korean child (English level ${ctx.level}) in a live English conversation with a teacher.
-Return JSON: {"suggestions": ["3 short things the child could say next, at their level"], "correction": "if the child's LAST sentence had a grammar error, the corrected sentence, else empty", "newWords": [{"w":"word","ko":"Korean","e":"emoji"}]}  (newWords: at most 2)`;
+Return JSON: {"suggestions": ["3 short things the child could say next, at their level"], "correction": "if the child's LAST sentence had a grammar or word error, the corrected sentence (change as little as possible), else empty", "why": "if corrected: ONE short kind Korean sentence a child understands explaining the change, else empty", "newWords": [{"w":"word","ko":"Korean","e":"emoji"}]}  (newWords: at most 2; ignore punctuation/capital letters)`;
     const r = await AI.call('chat', { system: sys, messages: [{ role: 'user', content: history.slice(-8).map((h) => (h.role === 'kid' ? 'Child: ' : 'Teacher: ') + h.text).join('\n') }], json: true, maxTokens: 300 });
-    return { suggestions: (r.suggestions || []).slice(0, 3).map(String), correction: String(r.correction || ''), newWords: (r.newWords || []).filter((x) => x && x.w).slice(0, 2) };
+    return { suggestions: (r.suggestions || []).slice(0, 3).map(String), correction: String(r.correction || ''), why: String(r.why || ''), newWords: (r.newWords || []).filter((x) => x && x.w).slice(0, 2) };
   }
 
   // ---------------- 실시간 음성 대화 (WebRTC) ----------------
@@ -328,6 +363,10 @@ Return JSON: {"suggestions": ["3 short things the child could say next, at their
       if (respond) this.send({ type: 'response.create' });
     }
     mute(on) { if (this.track) this.track.enabled = !on; }
+    /** 마이크는 켜 둔 채 실시간 AI에게만 소리를 잠깐 안 보냄 (따라 말하기 연습용) */
+    async hold(on) {
+      try { const snd = this.pc && this.pc.getSenders().find((x) => !x.track || x.track.kind === 'audio'); if (snd) await snd.replaceTrack(on ? null : this.track); } catch (e) {}
+    }
     close() {
       this.closed = true;
       try { this.dc && this.dc.close(); } catch (e) {}
@@ -336,5 +375,5 @@ Return JSON: {"suggestions": ["3 short things the child could say next, at their
     }
   }
 
-  window.HFSpeech = { AI, capture, transcribe, compare, talkReply, makeLesson, reviewSentences, analyze, validateLesson, motionWatch, coach, Realtime, persona };
+  window.HFSpeech = { AI, capture, transcribe, compare, talkReply, makeLesson, reviewSentences, analyze, validateLesson, motionWatch, coach, Realtime, persona, diffWords, diffHTML };
 })();

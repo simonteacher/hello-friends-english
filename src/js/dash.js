@@ -12,6 +12,14 @@
 
   // ================= 대시보드 =================
   let editPlan = false;
+  function mistakesHTML(d) {
+    const list = (d.mistakes || []).slice().sort((a, b) => b.count - a.count || (b.last > a.last ? 1 : -1)).slice(0, 6);
+    if (!list.length) return '<p class="empty">아직 없어요. 프리토킹에서 선생님이 고쳐 준 문장이 여기 모여요.</p>';
+    return `<div class="mistakes">${list.map((m) => `<div class="mk ${m.box >= 4 ? 'got' : ''}">
+      <div class="mk-diff">${SP.diffHTML(m.said, m.fixed)}</div>
+      ${m.why ? `<small class="mk-why">💡 ${esc(m.why)}</small>` : ''}
+      <span class="mk-n">${m.box >= 4 ? '✅ 익혔어요' : `✗${m.count} · ✓${m.right || 0}`}</span></div>`).join('')}</div>`;
+  }
   renders.dash = (studentId) => {
     const admin = S.isAdmin();
     if (admin && studentId) S.view(studentId);
@@ -81,6 +89,7 @@
       <div class="d-card"><h3>🧠 단어장</h3>
         <div class="kpis small"><div class="kpi"><b>${known}</b><span>익힘</span></div><div class="kpi"><b>${words.length - known}</b><span>배우는 중</span></div><div class="kpi"><b>${due}</b><span>복습 대기</span></div></div>
         <div class="weak">${S.weakWords(8).map((w) => `<span>${w.e} ${esc(w.w)} <small>✗${w.wrong}</small></span>`).join('') || '<small>자주 틀리는 단어가 없어요 👍</small>'}</div></div>
+      <div class="d-card"><h3>✏️ 자주 틀린 문장 <small class="muted">프리토킹에서 모아요 · 복습에 다시 나와요</small></h3>${mistakesHTML(d)}</div>
       <div class="d-card" id="ai-note-card"><h3>🤖 AI 선생님의 분석</h3>${aiNoteHTML(d)}</div>
       <div class="d-card"><h3>🕘 최근 학습</h3>${d.history.slice(-7).reverse().map((h) => `<div class="p-row"><span>${esc(h.title || h.id)}</span><span>${'⭐'.repeat(h.stars || 0)} <small>${h.date}</small></span></div>`).join('') || '<p class="empty">아직 기록이 없어요.</p>'}</div>`;
 
@@ -109,7 +118,7 @@
       try {
         const summary = {
           level: d.level, minutesLast7Days: minutes7, lessonsDone, stars: d.history.slice(-20).map((h) => ({ t: h.title, s: h.stars })),
-          wordsKnown: known, wordsLearning: words.length - known, weakWords: S.weakWords(10).map((w) => w.w), readingScores: Object.entries(d.reads).map(([k, r]) => ({ book: k, best: Math.round(r.best * 100) })),
+          wordsKnown: known, wordsLearning: words.length - known, weakWords: S.weakWords(10).map((w) => w.w), frequentMistakes: (d.mistakes || []).slice().sort((a, b) => b.count - a.count).slice(0, 6).map((m) => ({ said: m.said, correct: m.fixed, times: m.count })), readingScores: Object.entries(d.reads).map(([k, r]) => ({ book: k, best: Math.round(r.best * 100) })),
           talkTurns: d.talkTurns, plan: d.plan, streak: S.streak()
         };
         const r = await SP.analyze(summary, { level: d.level });
@@ -194,7 +203,7 @@
         ${list.length ? `<table class="utable"><tr><th>아이디</th><th>이름</th><th>단계</th><th>오늘</th><th>코인</th><th>연속</th><th></th></tr>
         ${list.map((u) => { const d = S.data(u.id); S.view(u.id); const st = S.streak(); const today = S.minutesToday(); S.view(null); return `<tr>
           <td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
-          <td><select data-level="${u.id}">${[1, 2, 3, 4, 5].map((n) => `<option ${n === d.level ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
+          <td><select data-level="${u.id}">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${n === d.level ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
           <td>${today}분</td><td>🪙 ${d.coins}</td><td>🔥 ${st}</td>
           <td class="ua"><button class="btn-main small" data-dash="${u.id}">📊 대시보드</button><button class="btn-soft small" data-pw="${u.id}">🔑 비번</button><button class="btn-soft small danger" data-del="${u.id}">삭제</button></td></tr>`; }).join('')}</table>` : '<p class="empty">아직 학생이 없어요. 아래에서 만들어 주세요.</p>'}
       </div>
@@ -202,7 +211,7 @@
         <div class="p-row"><span>아이디<small>영문 소문자·숫자</small></span><input type="text" id="nu-id" placeholder="예: jiho"></div>
         <div class="p-row"><span>이름</span><input type="text" id="nu-name" placeholder="예: Jiho / 지호"></div>
         <div class="p-row"><span>비밀번호<small>4자 이상</small></span><input type="text" id="nu-pw" placeholder="예: 1234"></div>
-        <div class="p-row"><span>시작 단계<small>모르면 1 → 첫 로그인 때 레벨 테스트</small></span><select id="nu-level">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></div>
+        <div class="p-row"><span>시작 단계<small>모르면 1 → 첫 로그인 때 레벨 테스트</small></span><select id="nu-level">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option>${n}</option>`).join('')}</select></div>
         <div class="login-err" id="nu-err"></div>
         <button class="btn-main" id="nu-go">만들기</button>
       </div>
@@ -238,6 +247,8 @@
     if (!c) { $('#admin').innerHTML = '<div class="p-card wide"><p>AI 설정을 불러오지 못했어요.</p></div>'; return; }
     const opt = (sel, v, label) => `<option value="${v}" ${sel === v ? 'selected' : ''}>${label}</option>`;
     const NAMES = { openai: 'OpenAI', anthropic: 'Claude', groq: 'Groq', gemini: 'Gemini' };
+    const LINKS = { groq: 'https://console.groq.com/keys', openai: 'https://platform.openai.com/api-keys', anthropic: 'https://console.anthropic.com/settings/keys', gemini: 'https://aistudio.google.com/apikey' };
+    const getKey = (k) => `<a class="keylink" href="${LINKS[k]}" target="_blank" rel="noopener">🔗 키 받기</a>`;
     const geminiFreeOn = !!c.keys.gemini && c.geminiTier !== 'paid' && (c.chatWho === 'gemini' || c.sttWho === 'gemini' || c.ttsProvider === 'gemini');
     $('#admin').innerHTML = `
       ${geminiFreeOn ? `<div class="p-card wide warn-card"><h3>⚠️ 지금 Gemini <u>무료</u> 키로 아이 대화${c.sttWho === 'gemini' ? '·목소리' : ''}를 보내고 있어요</h3>
@@ -251,10 +262,10 @@
       </div>
       <div class="p-card"><h3>🔑 API 키</h3>
         <p class="empty">${c.web ? '키는 <b>이 패드에만</b> 저장되고 아이 화면에는 보이지 않아요. 관리자 비밀번호를 꼭 바꿔 주세요. (컴퓨터 프로그램보다는 보관이 덜 안전해요)' : '키는 이 컴퓨터에 암호화되어 저장되고, 아이 화면에는 절대 보이지 않아요.'} 하나만 넣어도 돼요.</p>
-        <div class="p-row"><span>🆓 Groq <b class="tag free">무료 · 학습 안 함</b><small>대화 + 음성인식 (카드 없이 가입)</small></span><input type="password" id="k-groq" placeholder="${c.keys.groq || 'gsk_...'}"></div>
-        <div class="p-row"><span>OpenAI <b class="tag">유료 · 학습 안 함</b><small>대화 + 음성인식 + 실시간 음성 (가장 좋음)</small></span><input type="password" id="k-openai" placeholder="${c.keys.openai || 'sk-...'}"></div>
-        <div class="p-row"><span>Anthropic Claude <b class="tag">유료 · 학습 안 함</b><small>대화만</small></span><input type="password" id="k-anthropic" placeholder="${c.keys.anthropic || 'sk-ant-...'}"></div>
-        <div class="p-row"><span>Google Gemini <b class="tag ${c.geminiTier === 'paid' ? '' : 'warn'}">${c.geminiTier === 'paid' ? '유료 · 학습 안 함' : '무료 · 학습에 쓰일 수 있음'}</b><small>대화 + 음성인식 + 음성</small></span><input type="password" id="k-gemini" placeholder="${c.keys.gemini || 'AIza...'}"></div>
+        <div class="p-row"><span>🆓 Groq <b class="tag free">무료 · 학습 안 함</b> ${getKey('groq')}<small>대화 + 음성인식 (카드 없이 가입)</small></span><input type="password" id="k-groq" placeholder="${c.keys.groq || 'gsk_...'}"></div>
+        <div class="p-row"><span>OpenAI <b class="tag">유료 · 학습 안 함</b> ${getKey('openai')}<small>대화 + 음성인식 + 실시간 음성 (가장 좋음)</small></span><input type="password" id="k-openai" placeholder="${c.keys.openai || 'sk-...'}"></div>
+        <div class="p-row"><span>Anthropic Claude <b class="tag">유료 · 학습 안 함</b> ${getKey('anthropic')}<small>대화만</small></span><input type="password" id="k-anthropic" placeholder="${c.keys.anthropic || 'sk-ant-...'}"></div>
+        <div class="p-row"><span>Google Gemini <b class="tag ${c.geminiTier === 'paid' ? '' : 'warn'}">${c.geminiTier === 'paid' ? '유료 · 학습 안 함' : '무료 · 학습에 쓰일 수 있음'}</b> ${getKey('gemini')}<small>대화 + 음성인식 + 음성</small></span><input type="password" id="k-gemini" placeholder="${c.keys.gemini || 'AIza...'}"></div>
         <div class="p-row"><span>Gemini 계정 종류<small>Google Cloud에 결제를 등록했으면 "유료"</small></span><select id="p-gtier">${opt(c.geminiTier, 'free', '무료 (경고 표시)')}${opt(c.geminiTier, 'paid', '유료 (결제 등록함)')}</select></div>
         <div class="p-row"><small>키 지우기</small><span>${['groq', 'openai', 'anthropic', 'gemini'].map((k) => `<button class="btn-soft small" data-clear="${k}">${NAMES[k]}</button>`).join('')}</span></div>
       </div>
@@ -269,8 +280,13 @@
         <div class="modal-btns"><button class="btn-soft" id="ai-test">🔌 연결 테스트</button><button class="btn-main" id="ai-save">저장</button></div>
         <pre class="ai-result" id="ai-result"></pre>
       </div>
-      <div class="p-card wide"><h3>📖 API 키 받는 곳</h3>
-        <p>· 🆓 Groq: <b>console.groq.com</b> → API Keys (무료, 카드 없이 가입) &nbsp;· OpenAI: platform.openai.com → API keys &nbsp;· Claude: console.anthropic.com → API Keys &nbsp;· Gemini: aistudio.google.com → Get API key</p>
+      <div class="p-card wide"><h3>📖 API 키 받는 곳 <small class="empty">(누르면 브라우저에서 열려요)</small></h3>
+        <div class="key-links">
+          <a href="${LINKS.groq}" target="_blank" rel="noopener" class="kl free"><b>🆓 Groq 키 받기</b><small>무료 · 카드 없이 Google 계정으로 가입 → Create API Key</small></a>
+          <a href="${LINKS.openai}" target="_blank" rel="noopener" class="kl"><b>OpenAI 키 받기</b><small>유료 · 가입 → Create new secret key · Billing에서 충전</small></a>
+          <a href="${LINKS.anthropic}" target="_blank" rel="noopener" class="kl"><b>Claude 키 받기</b><small>유료 · 가입 → Create Key · Billing에서 충전</small></a>
+          <a href="${LINKS.gemini}" target="_blank" rel="noopener" class="kl warn"><b>Gemini 키 받기</b><small>무료는 학습에 쓰일 수 있어요 · Create API key</small></a>
+        </div>
         <p class="empty">유료 서비스는 사용한 만큼 요금이 나와요. 각 사이트에서 월 사용 한도를 정해 두시는 걸 추천해요. 무료 등급은 하루·분당 사용량 제한이 있어서, 많이 쓰면 잠깐 기다려야 할 수 있어요.</p></div>
       <div class="p-card wide privacy-card"><h3>🔒 우리 아이 개인정보</h3>
         <div class="pv-row ok"><b>📷 사진·영상</b><span>어디에도 보내지 않아요. 물건·색깔·웃는 얼굴 인식은 <b>이 기기 안에서만</b> 계산해요. AI 선생님에게는 “컵, 빨강, 웃는 중” 같은 <b>글자 메모</b>만 전달돼요.</span></div>

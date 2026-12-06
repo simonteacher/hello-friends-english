@@ -42,6 +42,8 @@
   function applySettings() {
     const d = D(); if (!d) return;
     Voice.teacher = d.settings.teacher || 'emma';
+    Voice.userMul = +d.settings.speechMul || 1;
+    Voice.setLevel(d.level);
     SFX.enabled = d.settings.sfx;
     document.body.classList.toggle('no-ko', !d.settings.koSub);
     document.body.classList.toggle('no-en', !d.settings.enSub);
@@ -187,7 +189,7 @@
     const lv = LEVELS[(d.level || 1) - 1] || LEVELS[0];
     const i = lv.lessons.findIndex((ls) => !(d.progress[ls.id] && d.progress[ls.id].done));
     if (i >= 0) return { lv, i };
-    const nl = LEVELS[Math.min(4, d.level)];
+    const nl = LEVELS[Math.min(LEVELS.length - 1, d.level)];
     return { lv: nl, i: Math.max(0, nl.lessons.findIndex((ls) => !(d.progress[ls.id] && d.progress[ls.id].done))) };
   }
   APP.nextLesson = nextLesson;
@@ -294,6 +296,8 @@
     session = Object.assign({ coins: 0 }, o);
     go('class');
     const d = D();
+    Voice.userMul = +d.settings.speechMul || 1;
+    Voice.setLevel(o.level || d.level); // 단계에 맞는 말하기 속도
     const look = LOOKS[d.settings.teacher || 'emma'];
     if (!classTeacher) classTeacher = new Teacher($('#class-teacher'), d.settings.teacher); else classTeacher.setKey(d.settings.teacher);
     if (!classBuddy) classBuddy = new Buddy($('#class-buddy'), d.settings.buddy, d.equip); else classBuddy.set(d.settings.buddy, d.equip);
@@ -317,7 +321,7 @@
     const camOn = !!(stream && stream.getVideoTracks().length);
     const ctx = new ClassCtx({ board: $('#board'), teacher: classTeacher, buddy: classBuddy, caption: setCaption, pip: $('#pip'), burst, notice, cam: camOn ? $('#cam') : null }, Object.assign({ level: d.level }, d.settings, {
       hooks: {
-        result: (w, ok) => S.wordResult(w, ok),
+        result: (w, ok) => { if (/\s/.test(String(w).trim()) && S.mistakeResult) S.mistakeResult(w, ok); S.wordResult(w, ok); },
         coin: (n) => { session.coins += n; $('#call-coins').textContent = session.coins; S.reward(n, n); },
         talkTurn: () => { D().talkTurns++; S.save(); }
       }
@@ -444,7 +448,7 @@
     const lesson = lv.lessons[idx];
     runSession({
       kind: 'lesson', title: lesson.title, emoji: lesson.emoji, intro: lesson.intro, introKo: lesson.introKo, steps: lesson.steps,
-      lessonRef: { lv, idx, lesson }, back: 'lessons', backArg: lv.id,
+      lessonRef: { lv, idx, lesson }, back: 'lessons', backArg: lv.id, level: LEVELS.indexOf(lv) + 1,
       next: idx + 1 < lv.lessons.length ? () => startLesson(lv.id, idx + 1) : null
     });
   }

@@ -21,6 +21,7 @@
     if (show.count) h += `<div class="show-count">${Array.from({ length: show.count.n }, () => `<span>${show.count.emoji}</span>`).join('')}</div>`;
     if (show.big) h += `<div class="show-big ${show.big.length > 4 ? 'long' : ''}">${esc(show.big)}</div>`;
     if (show.sub) h += `<div class="show-sub">${esc(show.sub)}</div>`;
+    if (show.html) h += show.html;
     if (show.word) h += `<div class="show-word ${show.word.length > 14 ? 'long' : ''}">${esc(show.word)}</div>`;
     return h + '</div>';
   }
@@ -510,6 +511,7 @@
     const useRealtime = S.AI.realtimeReady && !st._noRealtime && C.mic;
     const handsFree = C.opts.handsFree !== false && !!C.mic;
     const history = [];
+    const listenRef = {};
     C.setBoard(`<div class="ft"><div class="ft-head">${topic.emoji} ${esc(topic.title)} <span class="ft-live">● ${useRealtime ? '실시간 음성 AI' : 'AI LIVE'}</span>${vision ? '<span class="ft-eye" title="카메라는 이 기기 안에서만 분석해요">👀 보는 중 · 🔒</span>' : ''}<span class="ft-state"></span></div>
       <div class="ft-chat"></div><div class="ft-chips"></div>
       <div class="ft-bar"><button class="ft-mic">🎤<span></span></button>${vision ? '<button class="btn-soft ft-show" title="카메라로 보여 주기">📷 보여 주기</button>' : ''}<input class="ft-input" placeholder="영어로 써도 돼요 (Enter)"/><button class="btn-soft ft-end">끝내기</button></div></div>`);
@@ -522,8 +524,55 @@
       return chat.lastElementChild;
     };
     const setChips = (arr) => { chips.innerHTML = (arr || []).map((t) => `<button class="chip">${esc(t)}</button>`).join(''); };
+    let practicing = false, holdAI = null;
+    const lastKid = () => { const k = history.filter((h) => h.role === 'kid' && !/^\(|^📷/.test(h.text)).pop(); return k ? k.text : ''; };
+    // ③ 바른 문장 따라 말하기: 선생님이 읽어 주고 → 아이가 따라 말하고 → 확인 → 코인
+    const practice = async (card, fixed) => {
+      if (practicing || ended) return; practicing = true;
+      const btn = card.querySelector('.fix-say'); btn.disabled = true;
+      listenRef.cancel && listenRef.cancel();
+      try {
+        holdAI && await holdAI(true);
+        const slot = card.querySelector('.fix-slot');
+        await C.say(HF.PHRASES.sayRight[0], { anim: 'nod', ko: '바른 문장으로 같이 말해 봐요!' });
+        for (let attempt = 0; attempt < 2 && !ended; attempt++) {
+          await C.say(fixed, { anim: 'nod', caption: fixed });
+          slot.innerHTML = MIC_UI; SFX.listenStart(); C.ui.teacher.pose('listen');
+          const r = await C.listen(fixed.length > 14 ? 7500 : 5500);
+          C.ui.teacher.pose('idle');
+          let ok = r.r === 'heard' || r.r === 'button', score = ok ? 1 : 0;
+          if (r.text) { const cmp = S.compare(fixed, r.text); score = cmp.score; ok = cmp.score >= 0.7; slot.innerHTML = heardHTML(cmp, r.text); }
+          else slot.innerHTML = '';
+          if (ok) {
+            window.HFStore && window.HFStore.mistakeResult(fixed, true);
+            card.classList.add('done'); btn.textContent = '⭐ 바르게 말했어요!';
+            SFX.correct(); C.ui.burst && C.ui.burst(); C.hooks.coin(3);
+            await C.say(HF.PHRASES.goodFix[0], { anim: 'cheer', ko: '완벽해요! 바르게 말했어요!' });
+            return;
+          }
+          if (attempt === 0) { SFX.wrong(); await C.say(HF.PHRASES.almost[0], { anim: 'nod' }); }
+        }
+        window.HFStore && window.HFStore.mistakeResult(fixed, false);
+        btn.disabled = false; btn.textContent = '🎤 한 번 더';
+        await C.say(rnd(HF.PHRASES.goodTry), { anim: 'nod' });
+      } catch (e) { if (e === ABORT) throw e; console.error(e); }
+      finally { holdAI && await holdAI(false); practicing = false; }
+    };
     const showFix = (r) => {
-      if (r.correction) { chat.insertAdjacentHTML('beforeend', `<div class="fix pop-in">✨ 이렇게 말하면 더 좋아요: <b>${esc(r.correction)}</b></div>`); chat.scrollTop = chat.scrollHeight; }
+      const said = lastKid();
+      if (r.correction && said && S.diffWords(said, r.correction).some((x) => x.k !== 'same')) {
+        // ① 틀린 단어 표시 + ② 한국어 한 줄 설명 + ④ 자주 틀리는 문장에 모으기
+        chat.insertAdjacentHTML('beforeend', `<div class="fix fix2 pop-in"><div class="fix-t">✨ 이렇게 말하면 더 좋아요</div>
+          <div class="fix-diff">${S.diffHTML(said, r.correction)}</div>
+          <div class="fix-ok">👉 <b>${esc(r.correction)}</b></div>
+          ${r.why ? `<div class="fix-why">💡 ${esc(r.why)}</div>` : ''}
+          <div class="fix-slot"></div>
+          <button class="fix-say">🎤 바른 문장 따라 말하기 <small>+3🪙</small></button></div>`);
+        const card = chat.lastElementChild;
+        card.querySelector('.fix-say').onclick = () => { SFX.click(); practice(card, r.correction).catch(() => {}); };
+        chat.scrollTop = chat.scrollHeight;
+        window.HFStore && window.HFStore.addMistake(said, r.correction, r.why);
+      }
       (r.newWords || []).forEach((w) => window.HFStore && window.HFStore.addWord(w.w, { w: w.w, ko: w.ko, e: w.e, src: 'ai' }));
       if (r.suggestions && r.suggestions.length) setChips(r.suggestions);
     };
@@ -578,6 +627,7 @@
         await rt.connect(C.mic);
         C.check();
         C._rt = rt;
+        holdAI = (on) => rt.hold(on);
         setChips(topic.turns[0].options.filter((o) => o.ok).map((o) => o.text));
         setState('그냥 말하면 돼요 🎙️', 'listen');
         rt.start('(The class starts now. Greet me and ask your first question.)');
@@ -600,7 +650,6 @@
     }
 
     // ===== ② 버튼 없는 연속 대화 (또는 눌러서 말하기) =====
-    const listenRef = {};
     let busy = false, paused = !handsFree;
     const teacherTurn = async (r) => {
       add('teacher', r.reply);
@@ -624,7 +673,7 @@
       }
     };
     const kidSays = async (text, spoken) => {
-      if (busy || ended || !text) return; busy = true;
+      if (busy || practicing || ended || !text) return; busy = true;
       try {
         listenRef.cancel && listenRef.cancel();
         add('kid', text); history.push({ role: 'kid', text }); setChips([]);
@@ -663,8 +712,8 @@
     (async () => {
       let silentRounds = 0;
       while (!ended && C.alive) {
-        if (paused || busy || !C.mic || !S.AI.sttReady) {
-          if (!busy && !ended) setState(!C.mic ? '마이크 없음' : !S.AI.sttReady ? '문장을 눌러요' : handsFree ? '멈춤 (누르면 다시 들어요)' : '눌러서 말하기', 'pause');
+        if (paused || busy || practicing || !C.mic || !S.AI.sttReady) {
+          if (!busy && !practicing && !ended) setState(!C.mic ? '마이크 없음' : !S.AI.sttReady ? '문장을 눌러요' : handsFree ? '멈춤 (누르면 다시 들어요)' : '눌러서 말하기', 'pause');
           await new Promise((r) => setTimeout(r, 250)); continue;
         }
         let text;

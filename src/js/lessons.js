@@ -40,7 +40,10 @@
     showStart: ["Let's play show and tell! Find something and show it to the camera."],
     showReady: ['Ready? Three, two, one!'],
     showSkip: ["That's okay! Let's try the next one."],
-    listenAgain: ["I'm listening. Tell me!"]
+    listenAgain: ["I'm listening. Tell me!"],
+    sayRight: ["Let's say it the right way together!"],
+    goodFix: ['Perfect! Now you said it the right way!'],
+    fixReview: ["Let's practice the sentences you were learning!"]
   };
 
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -461,7 +464,23 @@
     ]
   };
 
-  const LEVELS = [level1, level2, level3, level4, level5];
+  // ---------- 10단계 구성 (나이 대신 실력 단계) ----------
+  const L10 = [
+    { name: '알파벳 ①', desc: 'A~P 글자 보고, 말하고, 그려요', emoji: '🐣', color: '#ffb84d', from: level1, idx: [0, 1, 2, 3] },
+    { name: '알파벳 ②', desc: 'Q~Z 글자와 ABC 노래', emoji: '🐥', color: '#ffc94d', from: level1, idx: [4, 5, 6, 7] },
+    { name: '첫 단어', desc: '인사·색깔·동물·과일', emoji: '🐤', color: '#ffd93b', from: level2, idx: [0, 1, 2, 3] },
+    { name: '노래와 단어', desc: '숫자·몸·하늘·가족과 동요', emoji: '🐔', color: '#d4e157', from: level2, idx: [4, 5, 6, 7] },
+    { name: '글자 소리', desc: 'A~Z 파닉스 소리', emoji: '🐸', color: '#7ed957', from: level3, idx: [0, 1, 2, 3] },
+    { name: '소리 합쳐 읽기', desc: '짧은 모음으로 단어 읽기', emoji: '🐢', color: '#4cd4a0', from: level3, idx: [4, 5, 6, 7] },
+    { name: '문장 말하기 ①', desc: '기분·좋아하는 것·할 수 있는 것', emoji: '🐦', color: '#4dc3ff', from: level4, idx: [0, 1, 2, 3] },
+    { name: '문장 말하기 ②', desc: '위치·날씨·색깔 문장', emoji: '🐬', color: '#5b9dff', from: level4, idx: [4, 5, 6] },
+    { name: '동화와 대화 ①', desc: '영어 동화 읽기와 첫 대화', emoji: '🦉', color: '#9b7cff', from: level5, idx: [0, 1, 2] },
+    { name: '동화와 대화 ②', desc: '긴 동화와 실전 대화', emoji: '🦅', color: '#c47cff', from: level5, idx: [3, 4, 5] }
+  ];
+  const LEVELS = L10.map((x, i) => ({
+    id: 'L' + (i + 1), name: x.name, age: 'Level ' + (i + 1), emoji: x.emoji, color: x.color, desc: x.desc,
+    lessons: x.idx.map((k) => x.from.lessons[k])
+  }));
 
   // ---------- 레벨별 단어장 (수업에서 자동으로 모음) ----------
   const WORDS = {};

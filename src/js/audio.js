@@ -43,13 +43,36 @@
       return this._tts(full, o);
     },
     _cache: new Map(),
+    // 단계별 말하기 속도 (음 높이는 그대로, 빠르기만 바꿈). 미리 만든 음성은 이미 8% 느리게 녹음돼 있어요.
+    SPEEDS: [0.8, 0.84, 0.87, 0.9, 0.93, 0.96, 0.99, 1.02, 1.05, 1.08],
+    userMul: 1,
+    setLevel(level) {
+      const i = Math.max(1, Math.min(this.SPEEDS.length, level || 1)) - 1;
+      this.level = i + 1;
+      this.rate = Math.round(this.SPEEDS[i] * (this.userMul || 1) * 100) / 100;
+      return this.rate;
+    },
+    /** 입모양용 소리 크기 기록 (20ms 간격) */
+    _envelope(buffer) {
+      const d = buffer.getChannelData(0), step = Math.max(1, Math.floor(buffer.sampleRate * 0.02)), env = [];
+      for (let i = 0; i < d.length; i += step) {
+        let s2 = 0; const n = Math.min(step, d.length - i);
+        for (let j = 0; j < n; j += 4) s2 += d[i + j] * d[i + j];
+        env.push(Math.min(1, Math.sqrt(s2 / Math.max(1, n / 4)) * 5.5));
+      }
+      return env;
+    },
+    async _clipFromBytes(ab, url) {
+      const buffer = await ac().decodeAudioData(ab.slice(0));
+      return { buffer, env: this._envelope(buffer), url, dur: buffer.duration };
+    },
     async _load(src) {
       if (this._cache.has(src)) return this._cache.get(src);
-      const r = await fetch(src);
-      const buf = await ac().decodeAudioData(await r.arrayBuffer());
+      const p = (async () => { const r = await fetch(src); return this._clipFromBytes(await r.arrayBuffer(), src); })();
       if (this._cache.size > 60) this._cache.delete(this._cache.keys().next().value);
-      this._cache.set(src, buf);
-      return buf;
+      this._cache.set(src, p);
+      p.catch(() => this._cache.delete(src));
+      return p;
     },
     preload(texts, kid) {
       texts.forEach((t) => {
@@ -69,7 +92,8 @@
           if (!r.ok || !r.data) return null;
           const bytes = r.data.data;
           const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-          return ac().decodeAudioData(ab);
+          const url = URL.createObjectURL(new Blob([ab], { type: r.data.mime || 'audio/mpeg' }));
+          return this._clipFromBytes(ab, url);
         }).catch(() => null);
         if (this._dyn.size > 80) this._dyn.delete(this._dyn.keys().next().value);
         this._dyn.set(k, p);
@@ -79,49 +103,64 @@
     _playDyn(text, vkey, o) {
       let cancelled = false;
       this.current = { stop: () => { cancelled = true; } };
-      return this._getDyn(text, vkey).then((buf) => {
+      return this._getDyn(text, vkey).then((clip) => {
         if (cancelled) return;
-        if (!buf) { this._dyn.delete(vkey + '|' + text); return this._tts(text, o); }
-        return this._playFile(null, o, buf);
+        if (!clip) { this._dyn.delete(vkey + '|' + text); return this._tts(text, o); }
+        return this._playClip(clip, o);
       });
     },
-    _playFile(src, o, direct) {
+    _playFile(src, o) {
+      let cancelled = false;
+      this.current = { stop: () => { cancelled = true; } };
+      return this._load(src).then((clip) => (cancelled ? null : this._playClip(clip, o))).catch(() => (cancelled ? null : this._tts(o._text, o)));
+    },
+    /** 공용 플레이어 하나로 재생 (아이패드에서도 소리가 나도록) */
+    player() {
+      if (!this.el) { this.el = new Audio(); this.el.preload = 'auto'; this.el.setAttribute('playsinline', ''); }
+      return this.el;
+    },
+    _playClip(clip, o) {
       return new Promise((resolve) => {
-        let raf = 0, done = false, node = null, an = null, cancelled = false;
+        const el = this.player();
+        let raf = 0, done = false, node = null;
+        const rate = this.rate || 1;
         const finish = () => {
           if (done) return; done = true;
           cancelAnimationFrame(raf);
+          el.onended = el.onerror = null;
           o.onLevel && o.onLevel(0);
           o.onProgress && o.onProgress(1);
-          try { node && node.disconnect(); an && an.disconnect(); } catch (e) {}
+          try { node && node.stop(); } catch (e) {}
           resolve();
         };
-        this.current = { stop: () => { cancelled = true; try { node && node.stop(); } catch (e) {} finish(); } };
-        (direct ? Promise.resolve(direct) : this._load(src)).then((buffer) => {
-          if (cancelled) return;
+        const tick = (getT) => {
+          const t = getT();
+          o.onLevel && o.onLevel(clip.env[Math.floor(t / 0.02)] || 0);
+          o.onProgress && o.onProgress(Math.min(1, t / clip.dur));
+          raf = requestAnimationFrame(() => tick(getT));
+        };
+        this.current = { stop: () => { try { el.pause(); } catch (e) {} finish(); } };
+        // 대신 재생: 플레이어가 막히면 Web Audio로 (빠르기만 조금 다를 수 있음)
+        const viaWebAudio = () => {
           const a = ac();
-          node = a.createBufferSource();
-          node.buffer = buffer;
-          an = a.createAnalyser();
-          an.fftSize = 512;
-          node.connect(an); an.connect(a.destination);
-          const data = new Uint8Array(an.fftSize);
-          const startAt = a.currentTime;
-          const tick = () => {
-            an.getByteTimeDomainData(data);
-            let sum = 0;
-            for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
-            o.onLevel && o.onLevel(Math.min(1, Math.sqrt(sum / data.length) * 5.5));
-            o.onProgress && o.onProgress(Math.min(1, (a.currentTime - startAt) / buffer.duration));
-            raf = requestAnimationFrame(tick);
-          };
+          node = a.createBufferSource(); node.buffer = clip.buffer; node.playbackRate.value = rate;
+          node.connect(a.destination);
+          const t0 = a.currentTime;
           node.onended = finish;
           node.start();
-          raf = requestAnimationFrame(tick);
-        }).catch(() => {
-          // 파일 문제 시 시스템 음성으로 대체
-          if (!cancelled) this._tts(o._text, o).then(finish);
-        });
+          raf = requestAnimationFrame(() => tick(() => (a.currentTime - t0) * rate));
+          this.current = { stop: () => finish() };
+        };
+        try {
+          el.onended = finish;
+          el.onerror = () => { if (!done) { el.onerror = null; viaWebAudio(); } };
+          el.src = clip.url;
+          el.preservesPitch = true; el.mozPreservesPitch = true; el.webkitPreservesPitch = true;
+          el.defaultPlaybackRate = rate; el.playbackRate = rate;
+          const p = el.play();
+          raf = requestAnimationFrame(() => tick(() => el.currentTime));
+          if (p && p.catch) p.catch(() => { if (!done) { cancelAnimationFrame(raf); el.onended = el.onerror = null; viaWebAudio(); } });
+        } catch (e) { viaWebAudio(); }
       });
     },
     _pickVoice(kid) {

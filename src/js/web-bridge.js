@@ -14,6 +14,12 @@
     try {
       if (window.HFAudio) { const a = window.HFAudio.ac(); const b = a.createBuffer(1, 1, 22050); const s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); }
       if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }
+      // 선생님 목소리용 공용 플레이어를 첫 터치 때 깨워 둠 (아이패드 정책)
+      if (window.HFAudio && window.HFAudio.Voice) {
+        const el = window.HFAudio.Voice.player();
+        el.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+        const p = el.play(); if (p && p.catch) p.catch(() => {});
+      }
     } catch (e) {}
   }
   ['pointerdown', 'touchend', 'keydown'].forEach((ev) => window.addEventListener(ev, unlockAudio, { capture: true, passive: true }));

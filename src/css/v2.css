@@ -331,3 +331,37 @@ body { -webkit-touch-callout: none; overscroll-behavior: none; -webkit-text-size
 .warn-card { border: 3px solid #ffa8a8; background: #fff5f5; }
 .warn-card h3 { color: #c92a2a; }
 .privacy-card .pv-row.bad b:first-child { color: #e03131; }
+.keylink { font-size: 13px; font-weight: 400; color: var(--purple); text-decoration: none; background: #f3ecff; border-radius: 8px; padding: 1px 8px; margin-left: 4px; white-space: nowrap; }
+.keylink:hover { background: var(--purple); color: #fff; }
+.key-links { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+.kl { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 16px; background: #f8f5ff; border: 2px solid #e5ddf5; text-decoration: none; color: var(--ink); transition: transform .15s; }
+.kl:hover { transform: translateY(-3px); border-color: var(--purple); }
+.kl b { font-weight: 400; font-size: 17px; color: var(--purple); }
+.kl small { font-size: 12px; color: var(--ink-soft); }
+.kl.free { background: #ebfbee; border-color: #8ce99a; } .kl.free b { color: #2b8a3e; }
+.kl.warn { background: #fff5f5; border-color: #ffc9c9; } .kl.warn b { color: #c92a2a; }
+
+/* ===== v2.1 고쳐 말하기 ===== */
+.fix2 { display: block; background: #fffbea; border: 2px solid #ffd76a; border-radius: 18px; padding: 10px 14px; margin: 8px 0; }
+.fix2 .fix-t { font-weight: 800; color: #b47b00; font-size: 14px; margin-bottom: 4px; }
+.fix-diff { font-family: var(--en); font-size: 22px; line-height: 1.5; }
+.fix-diff del { color: #e0474c; text-decoration: line-through 3px; background: #ffe5e5; border-radius: 6px; padding: 0 4px; }
+.fix-diff ins { color: #138a4a; text-decoration: none; font-weight: 800; background: #dcf8e6; border-radius: 6px; padding: 0 4px; }
+.fix-ok { font-family: var(--en); font-size: 18px; margin-top: 4px; }
+.fix-why { margin-top: 6px; font-size: 15px; color: #5b4b2a; background: #fff; border-radius: 10px; padding: 4px 10px; display: inline-block; }
+.fix-say { margin-top: 8px; border: 0; border-radius: 99px; padding: 8px 16px; font-weight: 800; font-size: 16px; color: #fff; background: linear-gradient(135deg, #ff9f43, #ff6b6b); cursor: pointer; box-shadow: 0 3px 0 #d9534f; }
+.fix-say:disabled { opacity: .6; cursor: default; }
+.fix2.done { border-color: #5fd38d; background: #effcf3; }
+.fix2.done .fix-say { background: #34c26f; box-shadow: 0 3px 0 #239552; }
+.fix-slot .mic-zone { transform: scale(.85); transform-origin: left center; }
+.fix2.big { text-align: center; margin: 0 auto; max-width: 720px; }
+.fix2.big .fix-diff { font-size: 34px; }
+.mistakes { display: flex; flex-direction: column; gap: 8px; }
+.mk { background: #fffbea; border-radius: 12px; padding: 6px 10px; position: relative; }
+.mk.got { background: #effcf3; }
+.mk .fix-diff, .mk-diff { font-family: var(--en); font-size: 17px; }
+.mk-diff del { color: #e0474c; background: #ffe5e5; border-radius: 4px; padding: 0 3px; }
+.mk-diff ins { color: #138a4a; text-decoration: none; font-weight: 800; background: #dcf8e6; border-radius: 4px; padding: 0 3px; }
+.mk-why { display: block; color: #6b5a33; }
+.mk-n { position: absolute; right: 10px; top: 6px; font-size: 13px; color: #888; }
+.muted { font-weight: 400; color: #999; font-size: 12px; }
