@@ -1,0 +1,340 @@
+/* =========================================================
+   말하기: 마이크 녹음(WAV) + 목소리 감지 + AI 음성인식 + 발음 비교
+   AI 선생님: 프리토킹 답변, 맞춤 수업 만들기, 복습 문장, 학습 분석
+   ========================================================= */
+(function () {
+  'use strict';
+  const { ac } = window.HFAudio;
+
+  const AI = {
+    chatReady: false, sttReady: false,
+    async refresh() {
+      if (!window.hf || !window.hf.ai) return;
+      const r = await window.hf.ai.config();
+      if (r.ok) { this.chatReady = r.data.chatReady; this.sttReady = r.data.sttReady; this.realtimeReady = r.data.realtimeReady; this.cfg = r.data; }
+    },
+    async call(name, ...args) {
+      if (!window.hf || !window.hf.ai) throw new Error('NO_KEY');
+      const r = await window.hf.ai[name](...args);
+      if (!r.ok) throw new Error(r.error);
+      return r.data;
+    }
+  };
+
+  // ---------------- 녹음 + 목소리 감지 ----------------
+  function encodeWav(chunks, inRate, outRate = 16000) {
+    const len = chunks.reduce((a, c) => a + c.length, 0);
+    const all = new Float32Array(len); let o = 0;
+    chunks.forEach((c) => { all.set(c, o); o += c.length; });
+    const ratio = inRate / outRate;
+    const n = Math.floor(all.length / ratio);
+    const pcm = new Int16Array(n);
+    for (let i = 0; i < n; i++) {
+      const s = Math.max(-1, Math.min(1, all[Math.floor(i * ratio)]));
+      pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    const buf = new ArrayBuffer(44 + pcm.byteLength);
+    const v = new DataView(buf);
+    const w = (p, s) => [...s].forEach((ch, i) => v.setUint8(p + i, ch.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + pcm.byteLength, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, outRate, true);
+    v.setUint32(28, outRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.byteLength, true);
+    new Int16Array(buf, 44).set(pcm);
+    return new Uint8Array(buf);
+  }
+
+  /**
+   * 아이가 말할 때까지 듣고, 말이 끝나면 멈춤.
+   * @returns {Promise<{heard:boolean, wav:Uint8Array|null, reason:string}>}
+   */
+  function capture(stream, o = {}) {
+    const maxMs = o.maxMs || 6000;
+    return new Promise((resolve) => {
+      if (!stream) return resolve({ heard: false, wav: null, reason: 'nomic' });
+      const a = ac();
+      const src = a.createMediaStreamSource(stream);
+      const proc = a.createScriptProcessor(4096, 1, 1);
+      const mute = a.createGain(); mute.gain.value = 0;
+      src.connect(proc); proc.connect(mute); mute.connect(a.destination);
+      const chunks = [];
+      const t0 = performance.now();
+      let base = 0.01, baseN = 0, voiced = 0, lastVoice = 0, heard = false, done = false, startIdx = 0;
+      const finish = (reason) => {
+        if (done) return; done = true;
+        try { src.disconnect(); proc.disconnect(); mute.disconnect(); } catch (e) {}
+        clearTimeout(to);
+        const keep = heard ? chunks.slice(Math.max(0, startIdx - 3)) : [];
+        resolve({ heard, wav: heard && keep.length ? encodeWav(keep, a.sampleRate) : null, reason });
+      };
+      const to = setTimeout(() => finish(heard ? 'heard' : 'timeout'), maxMs + (o.extendOnVoice ? 4000 : 0));
+      if (o.cancelRef) o.cancelRef.cancel = () => finish('cancel');
+      if (o.stopRef) o.stopRef.stop = () => finish(heard ? 'heard' : 'button');
+      proc.onaudioprocess = (e) => {
+        const d = new Float32Array(e.inputBuffer.getChannelData(0));
+        chunks.push(d);
+        let s = 0; for (let i = 0; i < d.length; i++) s += d[i] * d[i];
+        const rms = Math.sqrt(s / d.length);
+        const now = performance.now();
+        const dt = (d.length / a.sampleRate) * 1000;
+        if (now - t0 < 300) { base = (base * baseN + rms) / (baseN + 1); baseN++; }
+        const th = Math.max(0.018, base * 2.6);
+        o.onLevel && o.onLevel(Math.min(1, rms / (th * 2.5)), heard);
+        if (now - t0 > 300 && rms > th) {
+          if (!voiced) startIdx = chunks.length - 1;
+          voiced += dt; lastVoice = now;
+        }
+        if (voiced > 300 && !heard) { heard = true; o.onHeard && o.onHeard(); }
+        if (heard && now - lastVoice > (o.silenceMs || 900)) finish('heard');
+        if (!heard && now - t0 > maxMs) finish('timeout');
+      };
+    });
+  }
+
+  async function transcribe(wav) {
+    if (!wav || !AI.sttReady) return null;
+    try { return await AI.call('stt', wav); } catch (e) { console.warn('stt', e.message); return null; }
+  }
+
+  // ---------------- 발음 비교 ----------------
+  const norm = (s) => String(s).toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9' ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const NUM = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10' };
+  const canon = (w) => (NUM[w] || w).replace(/'/g, '');
+  function similar(a, b) {
+    a = canon(a); b = canon(b);
+    if (a === b) return true;
+    if (Math.abs(a.length - b.length) > 2) return false;
+    // 편집 거리 1 이하(짧은 단어) / 2 이하(긴 단어)면 비슷하다고 봄
+    const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return dp[a.length][b.length] <= (a.length > 5 ? 2 : 1);
+  }
+  /** target 문장의 각 단어를 아이가 말했는지 비교 → {words:[{w,ok}], score} */
+  function compare(target, said) {
+    const tw = String(target).split(/\s+/).filter(Boolean);
+    const sw = norm(said);
+    let j = 0;
+    const words = tw.map((w) => {
+      const n = norm(w)[0];
+      if (!n) return { w, ok: true };
+      for (let k = j; k < Math.min(sw.length, j + 4); k++) {
+        if (similar(n, sw[k])) { j = k + 1; return { w, ok: true }; }
+      }
+      return { w, ok: false };
+    });
+    const real = words.filter((x) => norm(x.w)[0]);
+    const score = real.length ? real.filter((x) => x.ok).length / real.length : 1;
+    return { words, score };
+  }
+
+  // ---------------- AI 선생님 ----------------
+  const LEVEL_GUIDE = {
+    1: 'The child is an absolute beginner (alphabet stage). Use 1-5 word sentences, very common words only.',
+    2: 'The child knows basic words (colors, animals, numbers). Use short sentences of 3-6 words.',
+    3: 'The child is learning phonics and can read simple CVC words. Use simple sentences up to 7 words.',
+    4: 'The child can say short sentences like "I like...", "I can...". Use simple sentences up to 9 words.',
+    5: 'The child can read short stories. Use natural but simple English, up to 12 words per sentence.'
+  };
+  function persona(ctx) {
+    const t = HF.TEACHERS[ctx.teacher] || 'Emma';
+    return `You are ${t}, a warm, cheerful native English teacher (${ctx.teacher === 'tom' ? 'from Canada' : 'from the USA'}) in a LIVE one-on-one video class with a Korean child${ctx.name ? ' named ' + ctx.name : ''}.
+Level ${ctx.level}: ${LEVEL_GUIDE[ctx.level] || LEVEL_GUIDE[2]}
+Rules: Be encouraging and playful like a real teacher. Keep each reply to 1-2 short sentences and usually end with ONE easy question to keep the child talking.
+If the child makes a mistake, gently recast it correctly ("Oh, you went to the park! Great!") instead of saying "wrong".
+If the child answers in Korean, warmly give the English way to say it and invite them to try.
+Never ask for personal information such as address, phone, school name, or photos. Keep all content safe and age-appropriate for young children.${ctx.vision ? `
+You can "see" the child through the video camera: sometimes you get a short note like [camera: teddy bear; color: red; smiling]. It only lists object names, colors and a smile. Naturally react to it when it fits, like a real teacher ("Oh, I see your teddy bear!").
+Never talk about the child's body, looks or clothes, and never guess identity, age or location.` : ''}`;
+  }
+
+  async function talkReply(history, ctx) {
+    const sys = persona(ctx) + `
+Topic: ${ctx.topic || 'free conversation'}.
+Return JSON: {"reply": "your spoken English reply", "ko": "natural Korean translation of reply", "suggestions": ["3 short example answers the child could say next, at their level"], "correction": "if the child's last sentence had an error, the corrected English sentence, else empty", "newWords": [{"w":"useful English word from this turn","ko":"Korean meaning","e":"one emoji"}]}
+newWords: at most 2, only words appropriate for level ${ctx.level}.`;
+    const msgs = history.slice(-12).map((m, i, arr) => ({
+      role: m.role === 'kid' ? 'user' : 'assistant',
+      content: i === arr.length - 1 && m.role === 'kid' && ctx.seeNote ? `${m.text}\n[camera: ${ctx.seeNote}]` : m.text
+    }));
+    if (!msgs.length || msgs[0].role !== 'user') msgs.unshift({ role: 'user', content: '(The class starts. Greet me and ask the first question.)' });
+    const r = await AI.call('chat', { system: sys, messages: msgs, json: true, maxTokens: 500 });
+    return {
+      reply: String(r.reply || "That's great! Tell me more!").slice(0, 300),
+      ko: String(r.ko || ''), correction: String(r.correction || ''),
+      suggestions: (Array.isArray(r.suggestions) ? r.suggestions : []).slice(0, 3).map(String),
+      newWords: (Array.isArray(r.newWords) ? r.newWords : []).filter((x) => x && x.w).slice(0, 2)
+    };
+  }
+
+  /** AI가 만드는 맞춤 수업 (이 앱의 수업 형식으로) */
+  async function makeLesson(ctx) {
+    const focus = ctx.words.length ? `Focus words the child finds difficult: ${ctx.words.map((w) => w.w).join(', ')}.` : 'Choose fun, useful words for this level.';
+    const sys = persona(ctx) + `
+Create a short, fun lesson (about 10-14 steps) for level ${ctx.level}. ${focus} Child's interests: ${ctx.interests || 'animals, food, play'}.
+Return JSON: {"title":"short English title","titleKo":"Korean title","emoji":"one emoji","intro":"one English sentence you say to start","introKo":"Korean","steps":[...]}
+Allowed steps (use only these shapes):
+{"type":"say","say":"English sentence","ko":"Korean","show":{"emoji":"🍎","word":"apple"}}
+{"type":"repeat","say":"Word or sentence for the child to repeat","target":"same text","ko":"Korean meaning","mean":"Korean meaning","show":{"emoji":"🍎","word":"apple"}}
+{"type":"choose","say":"Question in English","ko":"Korean","answer":"id of correct option","options":[{"id":"apple","emoji":"🍎","label":"apple"},{"id":"dog","emoji":"🐶","label":"dog"},{"id":"sun","emoji":"☀️","label":"sun"}]}
+{"type":"talk","say":"Teacher question","ko":"Korean","options":[{"text":"Good answer","ok":true},{"text":"Another good answer","ok":true},{"text":"Silly wrong answer","ok":false}],"reply":"Teacher reaction"}
+{"type":"story","title":"Story title","say":"Let's read a story! Listen carefully.","ko":"이야기를 읽어요!","pages":[{"text":"Sentence","emoji":"🐱","ko":"Korean"}]}
+Use a story only for level 3 or higher (3-6 pages). Every option needs an emoji. Each choose must have exactly one correct answer.`;
+    const r = await AI.call('chat', { system: sys, messages: [{ role: 'user', content: 'Please make my lesson.' }], json: true, maxTokens: 3000 });
+    return validateLesson(r, ctx.level);
+  }
+
+  function validateLesson(r, level) {
+    const S = (x, n = 200) => String(x == null ? '' : x).slice(0, n);
+    const steps = (Array.isArray(r.steps) ? r.steps : []).map((s) => {
+      if (!s || typeof s !== 'object') return null;
+      const show = s.show && typeof s.show === 'object' ? { emoji: S(s.show.emoji, 12), word: S(s.show.word, 60) } : undefined;
+      if (s.type === 'say' && s.say) return { type: 'say', say: S(s.say), ko: S(s.ko), show };
+      if (s.type === 'repeat' && (s.target || s.say)) return { type: 'repeat', say: S(s.say || s.target), target: S(s.target || s.say, 80), ko: S(s.ko), mean: S(s.mean || s.ko, 60), show };
+      if (s.type === 'choose' && Array.isArray(s.options) && s.options.length >= 2) {
+        const options = s.options.slice(0, 4).map((o) => ({ id: S(o.id || o.label, 40), emoji: S(o.emoji, 12) || undefined, label: S(o.label, 40) || undefined, big: o.big ? S(o.big, 12) : undefined }));
+        if (!options.some((o) => o.id === S(s.answer, 40))) return null;
+        return { type: 'choose', say: S(s.say), ko: S(s.ko), answer: S(s.answer, 40), options };
+      }
+      if (s.type === 'talk' && Array.isArray(s.options) && s.options.some((o) => o.ok)) {
+        return { type: 'talk', say: S(s.say), ko: S(s.ko), reply: S(s.reply), options: s.options.slice(0, 3).map((o) => ({ text: S(o.text, 80), ok: !!o.ok })) };
+      }
+      if (s.type === 'story' && Array.isArray(s.pages) && s.pages.length) {
+        return { type: 'story', title: S(s.title, 60), say: "Let's read a story! Listen carefully.", ko: '이야기를 읽어요! 잘 들어 봐요.', pages: s.pages.slice(0, 8).map((p) => ({ text: S(p.text), emoji: S(p.emoji, 16) || '📖', ko: S(p.ko) })) };
+      }
+      return null;
+    }).filter(Boolean);
+    if (steps.length < 4) throw new Error('AI가 만든 수업이 너무 짧아요. 다시 시도해 주세요.');
+    return {
+      id: 'ai-' + Date.now().toString(36), ai: true, level,
+      title: S(r.title, 50) || 'My Special Lesson', titleKo: S(r.titleKo, 50), emoji: S(r.emoji, 8) || '🤖',
+      intro: S(r.intro) || 'I made a special lesson just for you!', introKo: S(r.introKo) || '너만을 위한 수업을 만들었어요!', steps
+    };
+  }
+
+  /** 복습 단어로 예문 만들기 */
+  async function reviewSentences(words, ctx) {
+    const sys = persona(ctx) + `
+For each word, write ONE very simple example sentence (level ${ctx.level}) that a child can repeat.
+Return JSON: {"items":[{"w":"word","s":"Example sentence.","ko":"Korean translation"}]}`;
+    const r = await AI.call('chat', { system: sys, messages: [{ role: 'user', content: words.map((w) => w.w).join(', ') }], json: true, maxTokens: 900 });
+    return (r.items || []).filter((x) => x && x.w && x.s).map((x) => ({ w: String(x.w), s: String(x.s).slice(0, 120), ko: String(x.ko || '') }));
+  }
+
+  /** 부모님용 학습 분석 */
+  async function analyze(summary, ctx) {
+    const sys = `You are an expert English teacher for Korean children. Analyze the learning data and write advice for the PARENT in Korean.
+Return JSON: {"summary":"2-3 sentence Korean summary of progress","strengths":["Korean"],"focus":["Korean - what to practice next"],"plan":"Korean - suggested weekly plan in 1-2 sentences","cheer":"one short English cheer message for the child"}`;
+    return AI.call('chat', { system: sys, messages: [{ role: 'user', content: JSON.stringify(summary) }], json: true, maxTokens: 900 });
+  }
+
+  // ---------------- 카메라 ----------------
+  /** 손 흔들기 같은 큰 움직임 감지 (컴퓨터 안에서만 계산, 아무 데도 안 보냄) */
+  function motionWatch(video, onMotion) {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 48;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    let prev = null, hot = 0, stop = false;
+    const tick = () => {
+      if (stop) return;
+      if (video && video.videoWidth) {
+        g.drawImage(video, 0, 0, 64, 48);
+        const d = g.getImageData(0, 0, 64, 48).data;
+        const cur = new Uint8Array(64 * 48);
+        for (let i = 0; i < cur.length; i++) cur[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+        if (prev) {
+          let diff = 0;
+          for (let i = 0; i < cur.length; i++) if (Math.abs(cur[i] - prev[i]) > 28) diff++;
+          const ratio = diff / cur.length;
+          hot = ratio > 0.12 ? hot + 1 : Math.max(0, hot - 1);
+          if (hot >= 5) { hot = 0; onMotion(ratio); }
+        }
+        prev = cur;
+      }
+      setTimeout(tick, 120);
+    };
+    tick();
+    return () => { stop = true; };
+  }
+
+  /** 실시간 대화용: 다음에 할 말 추천 + 문장 교정 (화면 표시용) */
+  async function coach(history, ctx) {
+    const sys = `You help a Korean child (English level ${ctx.level}) in a live English conversation with a teacher.
+Return JSON: {"suggestions": ["3 short things the child could say next, at their level"], "correction": "if the child's LAST sentence had a grammar error, the corrected sentence, else empty", "newWords": [{"w":"word","ko":"Korean","e":"emoji"}]}  (newWords: at most 2)`;
+    const r = await AI.call('chat', { system: sys, messages: [{ role: 'user', content: history.slice(-8).map((h) => (h.role === 'kid' ? 'Child: ' : 'Teacher: ') + h.text).join('\n') }], json: true, maxTokens: 300 });
+    return { suggestions: (r.suggestions || []).slice(0, 3).map(String), correction: String(r.correction || ''), newWords: (r.newWords || []).filter((x) => x && x.w).slice(0, 2) };
+  }
+
+  // ---------------- 실시간 음성 대화 (WebRTC) ----------------
+  class Realtime {
+    constructor(o) { this.o = o; this.pc = null; this.dc = null; this.audio = null; this.closed = false; }
+    async connect(micStream) {
+      const o = this.o;
+      const pc = (this.pc = new RTCPeerConnection());
+      this.audio = new Audio(); this.audio.autoplay = true;
+      pc.ontrack = (e) => {
+        this.audio.srcObject = e.streams[0];
+        try {
+          const a = ac();
+          const src = a.createMediaStreamSource(e.streams[0]);
+          const an = a.createAnalyser(); an.fftSize = 512; src.connect(an);
+          const buf = new Uint8Array(an.fftSize);
+          const loop = () => {
+            if (this.closed) return;
+            an.getByteTimeDomainData(buf);
+            let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
+            o.onLevel && o.onLevel(Math.min(1, Math.sqrt(sum / buf.length) * 5.5));
+            requestAnimationFrame(loop);
+          };
+          loop();
+        } catch (err) {}
+      };
+      this.track = micStream.getAudioTracks()[0];
+      pc.addTrack(this.track, micStream);
+      const dc = (this.dc = pc.createDataChannel('oai-events'));
+      dc.onmessage = (e) => { try { this._event(JSON.parse(e.data)); } catch (err) {} };
+      const opened = new Promise((res) => (dc.onopen = res));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      const answer = await AI.call('realtime', offer.sdp, { instructions: o.instructions, voice: o.voice });
+      await pc.setRemoteDescription({ type: 'answer', sdp: answer });
+      await Promise.race([opened, new Promise((_, rej) => setTimeout(() => rej(new Error('연결 시간 초과')), 12000))]);
+    }
+    _event(ev) {
+      const o = this.o;
+      switch (ev.type) {
+        case 'input_audio_buffer.speech_started': o.onKidStart && o.onKidStart(); break;
+        case 'input_audio_buffer.speech_stopped': o.onKidStop && o.onKidStop(); break;
+        case 'conversation.item.input_audio_transcription.completed': o.onKidText && o.onKidText(String(ev.transcript || '').trim()); break;
+        case 'response.output_audio_transcript.delta': o.onTeacherDelta && o.onTeacherDelta(ev.delta || ''); break;
+        case 'response.output_audio_transcript.done': o.onTeacherText && o.onTeacherText(String(ev.transcript || '').trim()); break;
+        case 'output_audio_buffer.started': o.onSpeaking && o.onSpeaking(true); break;
+        case 'output_audio_buffer.stopped': case 'output_audio_buffer.cleared': o.onSpeaking && o.onSpeaking(false); break;
+        case 'error': o.onError && o.onError(new Error((ev.error && ev.error.message) || 'realtime error')); break;
+        default:
+      }
+    }
+    send(obj) { if (this.dc && this.dc.readyState === 'open') this.dc.send(JSON.stringify(obj)); }
+    /** 선생님이 먼저 말하게 하기 */
+    start(hint) {
+      if (hint) this.send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: hint }] } });
+      this.send({ type: 'response.create' });
+    }
+    sendText(text) {
+      this.send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } });
+      this.send({ type: 'response.create' });
+    }
+    /** 카메라로 본 것을 '글자 메모'로만 알려 주기 (사진은 안 보냄) */
+    sendNote(note, respond) {
+      this.send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: `[camera: ${note}]` }] } });
+      if (respond) this.send({ type: 'response.create' });
+    }
+    mute(on) { if (this.track) this.track.enabled = !on; }
+    close() {
+      this.closed = true;
+      try { this.dc && this.dc.close(); } catch (e) {}
+      try { this.pc && this.pc.getSenders().forEach((s) => this.pc.removeTrack(s)); this.pc && this.pc.close(); } catch (e) {}
+      if (this.audio) { this.audio.srcObject = null; }
+    }
+  }
+
+  window.HFSpeech = { AI, capture, transcribe, compare, talkReply, makeLesson, reviewSentences, analyze, validateLesson, motionWatch, coach, Realtime, persona };
+})();

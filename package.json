@@ -1,0 +1,66 @@
+{
+  "name": "hello-friends-english",
+  "productName": "Hello Friends English",
+  "version": "2.0.0",
+  "description": "원어민 캐릭터 선생님과 함께하는 연령별 어린이 화상영어",
+  "main": "main.js",
+  "author": "Hello Friends Dad",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "lines": "node scripts/extract-lines.js",
+    "voices": "node scripts/extract-lines.js && python scripts/generate-voices.py",
+    "dist": "electron-builder --win",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-log": "^5.2.0",
+    "electron-updater": "^6.3.9",
+    "msedge-tts": "^2.1.1"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.hellofriends.english",
+    "productName": "Hello Friends English",
+    "artifactName": "HelloFriendsEnglish-Setup-${version}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "ai.js",
+      "preload.js",
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Hello Friends 화상영어"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "YOUR_GITHUB_ID",
+        "repo": "hello-friends-english",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

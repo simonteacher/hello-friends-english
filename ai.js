@@ -1,0 +1,268 @@
+/* =========================================================
+   AI 엔진 (메인 프로세스에서만 실행 — API 키는 화면 쪽으로 절대 보내지 않음)
+   - 대화(chat): OpenAI / Anthropic Claude   (두 회사 모두 API 데이터를 모델 학습에 쓰지 않음이 기본)
+   - 음성 인식(STT): OpenAI
+   - 음성 합성(TTS): Microsoft Edge 신경망(무료, 선생님이 읽을 글자만 보냄) → OpenAI
+   - 아이 사진·영상: 어디에도 보내지 않음 (카메라 분석은 이 컴퓨터 안에서만)
+   ========================================================= */
+const { app, safeStorage } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const DEFAULT_MODELS = {
+  openaiChat: 'gpt-4.1-mini',
+  openaiStt: 'gpt-4o-mini-transcribe',
+  openaiTts: 'gpt-4o-mini-tts',
+  claudeChat: 'claude-haiku-5-5',
+  openaiRealtime: 'gpt-realtime-mini',
+  openaiRealtimeStt: 'gpt-4o-mini-transcribe'
+};
+const REALTIME_VOICES = { emma: 'marin', tom: 'cedar' };
+const EDGE_VOICES = { emma: 'en-US-AvaNeural', tom: 'en-US-AndrewNeural', kid: 'en-US-AnaNeural' };
+const OPENAI_VOICES = { emma: 'coral', tom: 'ash', kid: 'fable' };
+
+let cfg = null;
+const cfgFile = () => path.join(app.getPath('userData'), 'ai-config.json');
+const cacheDir = () => path.join(app.getPath('userData'), 'tts-cache');
+
+function enc(s) {
+  if (!s) return '';
+  if (safeStorage.isEncryptionAvailable()) return 'enc:' + safeStorage.encryptString(s).toString('base64');
+  return 'b64:' + Buffer.from(s).toString('base64');
+}
+function dec(s) {
+  if (!s) return '';
+  try {
+    if (s.startsWith('enc:')) return safeStorage.decryptString(Buffer.from(s.slice(4), 'base64'));
+    if (s.startsWith('b64:')) return Buffer.from(s.slice(4), 'base64').toString();
+  } catch (e) { return ''; }
+  return '';
+}
+
+function load() {
+  if (cfg) return cfg;
+  cfg = { chatProvider: 'auto', sttProvider: 'auto', ttsProvider: 'auto', realtime: true, keys: {}, models: { ...DEFAULT_MODELS } };
+  try {
+    const raw = JSON.parse(fs.readFileSync(cfgFile(), 'utf8'));
+    cfg = { ...cfg, ...raw, models: { ...DEFAULT_MODELS, ...(raw.models || {}) }, keys: raw.keys || {} };
+    delete cfg.keys.gemini; // 어린이 앱에는 Gemini를 쓰지 않음 (약관상 18세 미만 대상 앱 금지)
+    if (cfg.chatProvider === 'gemini') cfg.chatProvider = 'auto';
+    if (cfg.sttProvider === 'gemini') cfg.sttProvider = 'auto';
+    if (cfg.ttsProvider === 'gemini') cfg.ttsProvider = 'auto';
+  } catch (e) { /* 처음 실행 */ }
+  return cfg;
+}
+function save() { fs.writeFileSync(cfgFile(), JSON.stringify(cfg, null, 1)); }
+const key = (p) => dec(load().keys[p]);
+
+/** 화면에 보여줄 설정 (키 자체는 숨기고 끝 4자리만) */
+function publicConfig() {
+  const c = load();
+  const mask = (p) => { const k = key(p); return k ? '••••' + k.slice(-4) : ''; };
+  return {
+    chatProvider: c.chatProvider, sttProvider: c.sttProvider, ttsProvider: c.ttsProvider, models: c.models,
+    keys: { openai: mask('openai'), anthropic: mask('anthropic') },
+    realtime: c.realtime !== false,
+    chatReady: !!pickChat(), sttReady: !!pickStt(), realtimeReady: c.realtime !== false && c.sttProvider !== 'off' && !!key('openai')
+  };
+}
+function setConfig(p) {
+  const c = load();
+  ['chatProvider', 'sttProvider', 'ttsProvider'].forEach((k) => { if (p[k]) c[k] = p[k]; });
+  if (typeof p.realtime === 'boolean') c.realtime = p.realtime;
+  if (p.models) c.models = { ...c.models, ...p.models };
+  if (p.keys) Object.entries(p.keys).filter(([k]) => k === 'openai' || k === 'anthropic').forEach(([k, v]) => {
+    if (v === null) delete c.keys[k];
+    else if (typeof v === 'string' && v.trim() && !v.startsWith('••••')) c.keys[k] = enc(v.trim());
+  });
+  save();
+  return publicConfig();
+}
+
+function pickChat() {
+  const c = load();
+  if (c.chatProvider !== 'auto' && c.chatProvider !== 'gemini') return key(c.chatProvider) ? c.chatProvider : null;
+  return ['openai', 'anthropic'].find((p) => key(p)) || null;
+}
+function pickStt() {
+  const c = load();
+  if (c.sttProvider === 'off') return null;
+  return key('openai') ? 'openai' : null;
+}
+
+async function jfetch(url, opts, timeout = 45000) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), timeout);
+  try {
+    const r = await fetch(url, { ...opts, signal: ac.signal });
+    const text = await r.text();
+    if (!r.ok) {
+      let msg = text;
+      try { const j = JSON.parse(text); msg = (j.error && (j.error.message || j.error)) || text; } catch (e) {}
+      throw new Error(`${r.status} ${String(msg).slice(0, 300)}`);
+    }
+    return text ? JSON.parse(text) : {};
+  } finally { clearTimeout(t); }
+}
+
+// ------------------------------- 대화 -------------------------------
+// 메시지는 글자만 보냅니다. (아이 사진·영상은 이 프로그램에서 절대 인터넷으로 보내지 않음)
+const msgText = (c) => (typeof c === 'string' ? c : (c && c.text) || '');
+/** @param {{system:string, messages:{role:'user'|'assistant',content:string}[], json?:boolean, maxTokens?:number}} req */
+async function chat(req) {
+  const p = pickChat();
+  if (!p) throw new Error('NO_KEY');
+  const m = load().models;
+  const sys = req.system + (req.json ? '\nRespond with ONLY a valid JSON object. No markdown, no code fences.' : '');
+  const max = req.maxTokens || 600;
+  let out = '';
+  if (p === 'openai') {
+    const body = { model: m.openaiChat, messages: [{ role: 'system', content: sys }, ...req.messages.map((m) => ({ role: m.role, content: msgText(m.content) }))], max_completion_tokens: max };
+    if (req.json) body.response_format = { type: 'json_object' };
+    const j = await jfetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('openai') }, body: JSON.stringify(body)
+    });
+    out = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '';
+  } else {
+    const j = await jfetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': key('anthropic'), 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: m.claudeChat, system: sys, max_tokens: max, messages: req.messages.map((m) => ({ role: m.role, content: msgText(m.content) })) })
+    });
+    out = (j.content || []).filter((x) => x.type === 'text').map((x) => x.text).join('');
+  }
+  if (req.json) return parseJson(out);
+  return out.trim();
+}
+
+function parseJson(s) {
+  const t = String(s).replace(/```(json)?/g, '').trim();
+  try { return JSON.parse(t); } catch (e) {}
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
+  throw new Error('AI 응답을 이해하지 못했어요');
+}
+
+// ------------------------------- 음성 인식 -------------------------------
+async function stt(wavBytes) {
+  const p = pickStt();
+  if (!p) throw new Error('NO_KEY');
+  const buf = Buffer.from(wavBytes);
+  if (p === 'openai') {
+    const fd = new FormData();
+    fd.append('file', new Blob([buf], { type: 'audio/wav' }), 'speech.wav');
+    fd.append('model', load().models.openaiStt);
+    fd.append('language', 'en');
+    fd.append('prompt', 'A young child is speaking simple English to a teacher.');
+    const j = await jfetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd });
+    return (j.text || '').trim();
+  }
+  throw new Error('NO_KEY');
+}
+
+// ------------------------------- 음성 합성 -------------------------------
+function wavFromPcm(pcm, rate = 24000) {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+
+async function ttsEdge(text, voice) {
+  const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(EDGE_VOICES[voice] || EDGE_VOICES.emma, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+  const { audioStream } = tts.toStream(text, { rate: voice === 'kid' ? '-5%' : '-8%' });
+  const chunks = [];
+  await new Promise((res, rej) => {
+    const to = setTimeout(() => rej(new Error('edge timeout')), 15000);
+    audioStream.on('data', (d) => chunks.push(d));
+    audioStream.on('end', () => { clearTimeout(to); res(); });
+    audioStream.on('close', () => { clearTimeout(to); res(); });
+    audioStream.on('error', (e) => { clearTimeout(to); rej(e); });
+  });
+  try { tts.close(); } catch (e) {}
+  const out = Buffer.concat(chunks);
+  if (out.length < 500) throw new Error('edge empty');
+  return { mime: 'audio/mpeg', data: out };
+}
+async function ttsOpenAI(text, voice) {
+  const r = await fetch('https://api.openai.com/v1/audio/speech', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('openai') },
+    body: JSON.stringify({
+      model: load().models.openaiTts, voice: OPENAI_VOICES[voice] || 'coral', input: text, response_format: 'mp3',
+      instructions: voice === 'kid' ? 'Speak like a cheerful young child.' : 'Speak like a warm, cheerful native English teacher talking to a young child. Clear and a little slow.'
+    })
+  });
+  if (!r.ok) throw new Error('openai tts ' + r.status);
+  return { mime: 'audio/mpeg', data: Buffer.from(await r.arrayBuffer()) };
+}
+let edgeBroken = 0;
+async function tts(text, voice) {
+  const c = load();
+  const id = crypto.createHash('sha1').update(voice + '|' + text).digest('hex').slice(0, 20);
+  fs.mkdirSync(cacheDir(), { recursive: true });
+  for (const ext of ['mp3', 'wav']) {
+    const f = path.join(cacheDir(), `${id}.${ext}`);
+    if (fs.existsSync(f)) return { mime: ext === 'mp3' ? 'audio/mpeg' : 'audio/wav', data: fs.readFileSync(f) };
+  }
+  let order = ['edge', 'openai'];
+  if (c.ttsProvider === 'openai') order = ['openai', 'edge'];
+  if (c.ttsProvider === 'system') return null;
+  for (const p of order) {
+    try {
+      if (p === 'edge' && Date.now() - edgeBroken < 10 * 60 * 1000) continue;
+      if (p !== 'edge' && !key(p)) continue;
+      const r = p === 'edge' ? await ttsEdge(text, voice) : await ttsOpenAI(text, voice);
+      fs.writeFileSync(path.join(cacheDir(), `${id}.${r.mime === 'audio/mpeg' ? 'mp3' : 'wav'}`), r.data);
+      return r;
+    } catch (e) {
+      if (p === 'edge') edgeBroken = Date.now();
+    }
+  }
+  return null; // 화면 쪽에서 컴퓨터 기본 음성 사용
+}
+
+// ------------------------------- 실시간 음성 대화 (OpenAI Realtime, WebRTC) -------------------------------
+/** 화면 쪽에서 만든 WebRTC offer(SDP)를 받아 OpenAI에 보내고 answer(SDP)를 돌려줌. API 키는 여기서만 사용 */
+async function realtimeCall(sdp, opts = {}) {
+  if (!key('openai')) throw new Error('NO_KEY');
+  const m = load().models;
+  const session = {
+    type: 'realtime',
+    model: m.openaiRealtime,
+    instructions: String(opts.instructions || '').slice(0, 6000),
+    output_modalities: ['audio'],
+    audio: {
+      input: {
+        transcription: { model: m.openaiRealtimeStt, language: 'en' },
+        turn_detection: { type: 'server_vad', silence_duration_ms: 800, prefix_padding_ms: 300, create_response: true, interrupt_response: true },
+        noise_reduction: { type: 'near_field' }
+      },
+      output: { voice: REALTIME_VOICES[opts.voice] || 'marin' }
+    }
+  };
+  const fd = new FormData();
+  fd.set('sdp', sdp);
+  fd.set('session', JSON.stringify(session));
+  const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd });
+  const text = await r.text();
+  if (!r.ok) {
+    let msg = text; try { const j = JSON.parse(text); msg = (j.error && j.error.message) || text; } catch (e) {}
+    throw new Error(`${r.status} ${String(msg).slice(0, 300)}`);
+  }
+  return text;
+}
+
+async function test() {
+  const r = { chat: null, stt: pickStt() ? 'ready' : 'none', tts: null };
+  try { r.chat = await chat({ system: 'You are a test.', messages: [{ role: 'user', content: 'Say "Hello friend!" only.' }], maxTokens: 30 }); }
+  catch (e) { r.chat = 'ERROR: ' + e.message; }
+  try { const t = await tts('Hello! Nice to meet you!', 'emma'); r.tts = t ? `OK (${t.mime}, ${Math.round(t.data.length / 1024)}KB)` : 'system voice'; }
+  catch (e) { r.tts = 'ERROR: ' + e.message; }
+  return r;
+}
+
+module.exports = { publicConfig, setConfig, chat, stt, tts, test, realtimeCall };

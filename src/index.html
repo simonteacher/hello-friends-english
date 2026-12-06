@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data: blob:; media-src 'self' file: blob: mediastream:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; connect-src 'self' file:" />
+  <title>Hello Friends 화상영어</title>
+  <link rel="stylesheet" href="../assets/fonts/jua/jua.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/v2.css" />
+</head>
+<body>
+  <!-- 상단 바 -->
+  <header id="topbar">
+    <div class="logo" data-go="home"><span class="logo-wave">👋</span> Hello <b>Friends</b></div>
+    <div class="top-stats" id="top-student">
+      <span class="stat lv" title="레벨"><b id="stat-lv">Lv.1</b><span class="xpbar"><i id="stat-xp"></i></span></span>
+      <span class="stat" title="코인" id="coin-stat"><span>🪙</span><b id="stat-coins">0</b></span>
+      <span class="stat" title="연속 학습"><span>🔥</span><b id="stat-streak">0</b></span>
+      <span class="stat" title="별"><span>⭐</span><b id="stat-stars">0</b></span>
+      <span class="stat who" id="stat-who" title="로그아웃">🙂</span>
+      <button class="icon-btn" id="btn-parent" title="부모님 설정">🔒</button>
+    </div>
+    <div class="top-stats" id="top-admin"><span class="stat who">🛠️ 관리자</span><button class="icon-btn" id="btn-logout-admin">로그아웃</button></div>
+  </header>
+
+  <main id="app">
+    <!-- 로그인 -->
+    <section class="screen" id="screen-login">
+      <div class="login-wrap">
+        <div class="login-art"><div id="login-teacher"></div><div class="login-buddies" id="login-buddies"></div></div>
+        <form class="login-card" id="login-form" autocomplete="off">
+          <h1 class="home-title">Hello <span>Friends!</span></h1>
+          <p class="home-sub">원어민 선생님과 함께하는 화상영어</p>
+          <label>아이디<input id="login-id" type="text" spellcheck="false" /></label>
+          <label>비밀번호<input id="login-pw" type="password" /></label>
+          <div class="login-err" id="login-err"></div>
+          <button class="big-btn start" type="submit"><span class="bb-ico">🔑</span><b>로그인</b></button>
+          <p class="login-hint">처음이라면 관리자(admin)로 로그인해서 아이 계정을 만들어 주세요.</p>
+        </form>
+      </div>
+    </section>
+
+    <!-- 처음 설정: 선생님 + 버디 -->
+    <section class="screen" id="screen-teacher">
+      <h2 class="screen-title center">1. 함께 공부할 선생님을 골라요!</h2>
+      <div class="teacher-pick">
+        <button class="tp-card" data-teacher="emma"><div class="tp-svg"></div><b>Emma 선생님</b><small>미국 🇺🇸 · 밝고 다정해요</small></button>
+        <button class="tp-card" data-teacher="tom"><div class="tp-svg"></div><b>Tom 선생님</b><small>캐나다 🇨🇦 · 유쾌하고 재밌어요</small></button>
+      </div>
+    </section>
+    <section class="screen" id="screen-buddy">
+      <h2 class="screen-title center">2. 나와 함께할 친구를 골라요!</h2>
+      <div class="buddy-pick" id="buddy-pick"></div>
+    </section>
+
+    <!-- 홈 -->
+    <section class="screen" id="screen-home">
+      <div class="home2">
+        <div class="home-stage">
+          <div class="teacher-card-frame"><div id="home-teacher"></div></div>
+          <div class="home-buddy" id="home-buddy"></div>
+          <div class="speech pop-in" id="home-speech">Hi! 👋</div>
+        </div>
+        <div class="home-right">
+          <h1 class="hello-name" id="hello-name"></h1>
+          <div class="today-card" id="today-card"></div>
+          <div class="menu-grid">
+            <button class="mtile t-orange" id="btn-continue"><span>▶</span><b>단계 수업</b><small id="continue-label"></small></button>
+            <button class="mtile t-blue" data-go="free"><span>🌟</span><b>자유 학습</b><small>프리토킹 · 단어 · 원서</small></button>
+            <button class="mtile t-green" id="btn-review"><span>🔁</span><b>복습</b><small id="review-label"></small></button>
+            <button class="mtile t-purple" id="btn-ai"><span>🤖</span><b>AI 맞춤 수업</b><small id="ai-label"></small></button>
+            <button class="mtile t-pink" data-go="shop"><span>🎁</span><b>내 캐릭터 · 상점</b><small>코인으로 꾸며요</small></button>
+            <button class="mtile t-teal" data-go="dash"><span>📊</span><b>대시보드</b><small>학습 플랜 · 기록</small></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 단계 -->
+    <section class="screen" id="screen-levels">
+      <div class="screen-head"><button class="back" data-go="home">◀</button><h2 class="screen-title">단계를 골라요 <small>나이가 아니라 실력에 맞춰서!</small></h2><button class="btn-soft head-right" id="btn-placement">📝 레벨 테스트</button></div>
+      <div class="levels" id="levels"></div>
+    </section>
+    <section class="screen" id="screen-lessons">
+      <div class="screen-head"><button class="back" data-go="levels">◀</button><h2 class="screen-title" id="lessons-title"></h2></div>
+      <div class="lesson-path" id="lessons"></div>
+    </section>
+
+    <!-- 자유 학습 -->
+    <section class="screen" id="screen-free">
+      <div class="screen-head"><button class="back" data-go="home">◀</button><h2 class="screen-title">🌟 자유 학습</h2>
+        <div class="seg head-right" id="free-level"></div></div>
+      <div class="free-grid" id="free-grid"></div>
+    </section>
+    <section class="screen" id="screen-list">
+      <div class="screen-head"><button class="back" data-go="free">◀</button><h2 class="screen-title" id="list-title"></h2><div class="seg head-right" id="list-level"></div></div>
+      <div class="card-list" id="list-items"></div>
+    </section>
+
+    <!-- 화상 수업 -->
+    <section class="screen" id="screen-class">
+      <div class="call">
+        <div class="call-bar">
+          <span class="live">● LIVE</span>
+          <span class="call-name" id="call-name"></span>
+          <span class="call-time" id="call-time">00:00</span>
+          <div class="call-progress" id="call-progress"></div>
+          <span class="call-coins">🪙 <b id="call-coins">0</b></span>
+          <button class="call-end" id="btn-end">✕ 나가기</button>
+        </div>
+        <div class="call-body">
+          <div class="call-left">
+            <div class="video teacher-video">
+              <div id="class-teacher"></div>
+              <div class="video-tag" id="video-tag"></div>
+              <div class="signal">📶 HD</div>
+              <div class="class-buddy" id="class-buddy"></div>
+              <div class="pip" id="pip">
+                <video id="cam" autoplay muted playsinline></video>
+                <div class="pip-avatar" id="pip-avatar"></div>
+                <div class="pip-name" id="pip-name">나</div>
+                <div class="pip-mic">🎤</div>
+              </div>
+            </div>
+            <div class="captions" id="captions"><div class="cap-en" id="cap-en"></div><div class="cap-ko" id="cap-ko"></div></div>
+          </div>
+          <div class="call-right">
+            <div class="board-label"><span>📋 수업 화면</span><span class="notice" id="class-notice"></span></div>
+            <div class="board" id="board"></div>
+            <div class="call-controls">
+              <span class="ai-badge" id="ai-badge"></span>
+              <button class="ctl" id="btn-replay">🔁 다시 듣기</button>
+              <button class="ctl" id="btn-sub">💬 한글 자막</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="burst" id="burst"></div>
+    </section>
+
+    <!-- 완료 -->
+    <section class="screen" id="screen-done">
+      <div class="done-card">
+        <div class="done-title" id="done-title">🎉 수업 완료! 🎉</div>
+        <div class="done-stars" id="done-stars"></div>
+        <div class="done-rewards" id="done-rewards"></div>
+        <div class="done-sticker" id="done-sticker-wrap"><div class="sticker-new" id="done-sticker"></div><p>새 스티커를 받았어요!</p></div>
+        <div class="done-btns">
+          <button class="big-btn mid" id="btn-next-lesson"><span class="bb-ico">▶</span><b>다음</b></button>
+          <button class="big-btn mid alt" id="btn-done-home"><span class="bb-ico">🏠</span><b>처음으로</b></button>
+        </div>
+      </div>
+      <div class="confetti" id="confetti"></div>
+    </section>
+
+    <!-- 상점 · 내 캐릭터 -->
+    <section class="screen" id="screen-shop">
+      <div class="screen-head"><button class="back" data-go="home">◀</button><h2 class="screen-title">🎁 내 캐릭터 · 상점</h2><div class="seg head-right" id="shop-tabs"></div></div>
+      <div class="shop" id="shop"></div>
+    </section>
+
+    <!-- 대시보드 -->
+    <section class="screen" id="screen-dash">
+      <div class="screen-head"><button class="back" id="dash-back">◀</button><h2 class="screen-title" id="dash-title">📊 대시보드</h2><div class="head-right" id="dash-actions"></div></div>
+      <div class="dash" id="dash"></div>
+    </section>
+
+    <!-- 관리자 -->
+    <section class="screen" id="screen-admin">
+      <div class="screen-head"><h2 class="screen-title">🛠️ 관리자</h2><div class="seg head-right" id="admin-tabs"></div></div>
+      <div class="admin" id="admin"></div>
+    </section>
+
+    <!-- 부모님 설정 -->
+    <section class="screen" id="screen-settings">
+      <div class="screen-head"><button class="back" data-go="home">◀</button><h2 class="screen-title">⚙️ 설정</h2></div>
+      <div class="parent" id="settings"></div>
+    </section>
+
+    <!-- 오늘은 끝 -->
+    <section class="screen" id="screen-rest">
+      <div class="done-card">
+        <div class="done-title">🌙 오늘은 여기까지!</div>
+        <p class="rest-text">오늘 정해진 공부 시간을 다 채웠어요.<br />내일 또 만나요! 👋</p>
+        <button class="big-btn mid alt" data-go="home"><span class="bb-ico">🏠</span><b>처음으로</b></button>
+      </div>
+    </section>
+
+    <!-- AI 생각 중 -->
+    <section class="screen" id="screen-wait">
+      <div class="done-card"><div class="wait-ico">🤖</div><div class="done-title" id="wait-title">선생님이 수업을 만들고 있어요…</div><div class="wait-dots"><i></i><i></i><i></i></div></div>
+    </section>
+  </main>
+
+  <!-- 부모님 잠금 -->
+  <div class="modal" id="gate">
+    <div class="modal-card">
+      <h3>🔒 부모님 확인</h3>
+      <p>아래 문제의 답을 입력해 주세요.</p>
+      <div class="gate-q" id="gate-q"></div>
+      <input id="gate-a" type="number" inputmode="numeric" />
+      <div class="modal-btns"><button class="btn-soft" id="gate-cancel">취소</button><button class="btn-main" id="gate-ok">확인</button></div>
+    </div>
+  </div>
+  <!-- 알림 모달 (배지/레벨업) -->
+  <div class="modal" id="pop"><div class="modal-card pop-card" id="pop-card"></div></div>
+
+  <div class="update-toast" id="update-toast"></div>
+  <div class="coin-fly" id="coin-fly"></div>
+
+  <script src="js/lessons.js"></script>
+  <script src="js/content.js"></script>
+  <script src="js/songs.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/teacher.js"></script>
+  <script src="js/buddy.js"></script>
+  <script src="js/speech.js"></script>
+  <script src="js/vision.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/activities.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/modes.js"></script>
+  <script src="js/dash.js"></script>
+</body>
+</html>
