@@ -312,7 +312,10 @@
       await window.hf.ai.setConfig(collect()); await SP.AI.refresh();
       $('#ai-result').textContent = '테스트 중…';
       const r = await window.hf.ai.test();
-      $('#ai-result').textContent = r.ok ? `대화: ${r.data.chat}\n음성인식: ${r.data.stt === 'ready' ? '준비됨' : '키 없음'}\n음성: ${r.data.tts}` : r.error;
+      const KN = { groq: 'Groq', openai: 'OpenAI', anthropic: 'Claude', gemini: 'Gemini' };
+      const keys = r.ok && r.data.keys ? Object.entries(r.data.keys).map(([k, v]) => `${v === 'OK' ? '✅' : '❌'} ${KN[k]} 키: ${v === 'OK' ? '정상' : v}`).join('\n') : '';
+      $('#ai-result').textContent = r.ok ? `${keys || '넣은 대화 키가 없어요'}\n\n대화 결과: ${r.data.chat}\n음성인식: ${r.data.stt === 'ready' ? '준비됨' : '키 없음'}\n음성: ${r.data.tts}` : r.error;
+      if (r.ok && r.data.keys && Object.values(r.data.keys).some((v) => v !== 'OK')) $('#ai-result').insertAdjacentText('beforeend', '\n\n💡 ❌ 표시된 키는 지우거나(아래 "키 지우기") 새로 받아서 넣어 주세요.');
     };
   }
 

@@ -570,7 +570,8 @@
       chat.scrollTop = chat.scrollHeight;
       return chat.lastElementChild;
     };
-    const setChips = (arr) => { chips.innerHTML = (arr || []).map((t) => `<button class="chip">${esc(t)}</button>`).join(''); };
+    let lastChips = [];
+    const setChips = (arr) => { if (arr && arr.length) lastChips = arr; chips.innerHTML = (arr || []).map((t) => `<button class="chip">${esc(t)}</button>`).join(''); };
     let practicing = false, holdAI = null;
     const lastKid = () => { const k = history.filter((h) => h.role === 'kid' && !/^\(|^📷/.test(h.text)).pop(); return k ? k.text : ''; };
     // ③ 바른 문장 따라 말하기: 선생님이 읽어 주고 → 아이가 따라 말하고 → 확인 → 코인
@@ -697,7 +698,7 @@
     }
 
     // ===== ② 버튼 없는 연속 대화 (또는 눌러서 말하기) =====
-    let busy = false, paused = !handsFree;
+    let busy = false, paused = !handsFree, aiFails = 0, offlineWhy = '';
     const teacherTurn = async (r) => {
       add('teacher', r.reply);
       history.push({ role: 'teacher', text: r.reply });
@@ -715,9 +716,16 @@
       } catch (e) {
         chat.querySelector('.typing') && chat.querySelector('.typing').remove();
         if (e === ABORT) throw e;
-        C.ui.notice && C.ui.notice('AI 연결 문제: ' + e.message);
+        aiFails++;
+        // 키가 틀렸거나 두 번 연속 안 되면 → 멈추지 않고 '연습 대화'로 이어서 진행
+        if (/^(AUTH|NO_KEY)/.test(e.message) || aiFails >= 2) { offlineWhy = e.message; finish(); return; }
+        C.ui.notice && C.ui.notice('AI 연결이 잠깐 안 돼요. 다시 말하거나 아래 문장을 눌러 주세요.');
         await C.say(HF.PHRASES.noHear[0], { anim: 'think' });
+        setChips(lastChips);
+        setState(handsFree ? '그냥 말하면 돼요 🎙️' : '눌러서 말하기', handsFree ? 'listen' : 'pause');
+        return;
       }
+      aiFails = 0;
     };
     const kidSays = async (text, spoken) => {
       if (busy || practicing || ended || !text) return; busy = true;
@@ -782,6 +790,11 @@
     listenRef.cancel && listenRef.cancel();
     C.check();
     C.stats.talkTurns = (C.stats.talkTurns || 0) + turns;
+    if (offlineWhy) {
+      // AI 없이 준비된 연습 대화로 이어 가기 (대답을 눌러서 골라요)
+      C.ui.notice && C.ui.notice(/^AUTH/.test(offlineWhy) ? '⚠️ AI 키가 맞지 않아서 연습 대화로 이어서 할게요. (관리자 → AI 설정 → 연결 테스트로 확인해 주세요)' : '⚠️ AI 연결이 안 돼서 연습 대화로 이어서 할게요.');
+      for (const t of topic.turns) await A.talk(C, Object.assign({ type: 'talk', ko: '' }, t));
+    }
     await C.say(rnd(HF.PHRASES.bye), { anim: 'wave' });
   };
 

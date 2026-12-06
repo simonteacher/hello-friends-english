@@ -116,9 +116,7 @@ async function jfetch(url, opts, timeout = 45000) {
 // 메시지는 글자만 보냅니다. (아이 사진·영상은 이 프로그램에서 절대 인터넷으로 보내지 않음)
 const msgText = (c) => (typeof c === 'string' ? c : (c && c.text) || '');
 /** @param {{system:string, messages:{role:'user'|'assistant',content:string}[], json?:boolean, maxTokens?:number}} req */
-async function chat(req) {
-  const p = pickChat();
-  if (!p) throw new Error('NO_KEY');
+async function chatWith(p, req) {
   const m = load().models;
   const sys = req.system + (req.json ? '\nRespond with ONLY a valid JSON object. No markdown, no code fences.' : '');
   const max = req.maxTokens || 600;
@@ -159,6 +157,42 @@ async function chat(req) {
   }
   if (req.json) return parseJson(out);
   return out.trim();
+}
+
+// 키가 틀렸거나(401/403) 서버가 잠깐 안 될 때 → 다른 키로 자동으로 넘어가기
+const NAMES_KO = { openai: 'OpenAI', anthropic: 'Claude', groq: 'Groq', gemini: 'Gemini' };
+const badKey = {};
+const isAuthErr = (e) => /^(401|403)\b|invalid.{0,20}key|api.?key not valid|authenticat|permission/i.test(String(e && e.message));
+const isTempErr = (e) => /^(408|429|5\d\d)\b|abort|failed to fetch|fetch failed|network|timed? ?out/i.test(String(e && e.message));
+function chatCandidates() {
+  const c = load();
+  if (c.chatProvider !== 'auto') return key(c.chatProvider) ? [c.chatProvider] : [];
+  return ['openai', 'anthropic', 'groq', 'gemini'].filter((p) => key(p));
+}
+async function chat(req) {
+  const list = chatCandidates();
+  if (!list.length) throw new Error('NO_KEY');
+  const fresh = list.filter((p) => !(badKey[p] && Date.now() - badKey[p] < 10 * 60000));
+  let last;
+  for (const p of (fresh.length ? fresh : list)) {
+    try { const r = await chatWith(p, req); delete badKey[p]; return r; }
+    catch (e) {
+      last = e;
+      if (isAuthErr(e)) { badKey[p] = Date.now(); last = new Error(`AUTH ${NAMES_KO[p]} 키가 맞지 않아요 (${String(e.message).slice(0, 60)})`); continue; }
+      if (isTempErr(e)) continue;
+      throw e;
+    }
+  }
+  throw last;
+}
+async function testKeys() {
+  const out = {};
+  for (const p of ['groq', 'openai', 'anthropic', 'gemini']) {
+    if (!key(p)) continue;
+    try { await chatWith(p, { system: 'You are a test.', messages: [{ role: 'user', content: 'Say "Hi" only.' }], maxTokens: 20 }); out[p] = 'OK'; delete badKey[p]; }
+    catch (e) { out[p] = (isAuthErr(e) ? '키가 틀렸거나 만료됐어요 · ' : '') + String(e.message).slice(0, 80); }
+  }
+  return out;
 }
 
 function parseJson(s) {
@@ -326,7 +360,7 @@ async function realtimeCall(sdp, opts = {}) {
 }
 
 async function test() {
-  const r = { chat: null, stt: pickStt() ? 'ready' : 'none', tts: null };
+  const r = { chat: null, stt: pickStt() ? 'ready' : 'none', tts: null, keys: await testKeys() };
   try { r.chat = await chat({ system: 'You are a test.', messages: [{ role: 'user', content: 'Say "Hello friend!" only.' }], maxTokens: 30 }); }
   catch (e) { r.chat = 'ERROR: ' + e.message; }
   try { const t = await tts('Hello! Nice to meet you!', 'emma'); r.tts = t ? `OK (${t.mime}, ${Math.round(t.data.length / 1024)}KB)` : 'system voice'; }
