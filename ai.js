@@ -6,7 +6,7 @@
    - 학습 사용: OpenAI·Claude·Groq·Gemini 유료 = 학습에 안 씀 / Gemini 무료 = Google 개선에 쓰일 수 있음(관리자 화면 경고)
    - 아이 사진·영상: 어디에도 보내지 않음 (카메라 분석은 이 컴퓨터 안에서만)
    ========================================================= */
-const { app, safeStorage } = require('electron');
+const { app, safeStorage, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -97,11 +97,31 @@ function pickStt() {
   return ['openai', 'groq', 'gemini'].find((p) => key(p)) || null;
 }
 
+// 학교·회사 PC처럼 보안 프로그램이나 프록시가 있는 곳에서도 되도록
+// 크롬과 같은 네트워크(윈도우 인증서·프록시 설정 사용)로 먼저 보내고, 안 되면 Node fetch로 한 번 더
+async function netFetch(url, opts = {}) {
+  let o = { ...opts };
+  if (typeof FormData !== 'undefined' && o.body instanceof FormData) {
+    const packed = new Response(o.body);
+    o = { ...o, body: Buffer.from(await packed.arrayBuffer()), headers: { ...(o.headers || {}), 'Content-Type': packed.headers.get('content-type') } };
+  }
+  const why = (e) => { const c = e && e.cause; return c ? ` (${c.code || c.message || c})` : ''; };
+  if (net && typeof net.fetch === 'function') {
+    try { return await net.fetch(url, o); }
+    catch (e) {
+      if (o.signal && o.signal.aborted) throw e;
+      try { return await fetch(url, o); }
+      catch (e2) { throw new Error(`연결 실패: ${String(e.message || e)}${why(e)} / ${String(e2.message || e2)}${why(e2)}`); }
+    }
+  }
+  try { return await fetch(url, o); } catch (e) { if (o.signal && o.signal.aborted) throw e; throw new Error(`연결 실패: ${e.message}${why(e)}`); }
+}
+
 async function jfetch(url, opts, timeout = 45000) {
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), timeout);
   try {
-    const r = await fetch(url, { ...opts, signal: ac.signal });
+    const r = await netFetch(url, { ...opts, signal: ac.signal });
     const text = await r.text();
     if (!r.ok) {
       let msg = text;
@@ -174,7 +194,7 @@ async function chatWith(p, req) {
 const NAMES_KO = { openai: 'OpenAI', anthropic: 'Claude', groq: 'Groq', gemini: 'Gemini' };
 const badKey = {};
 const isAuthErr = (e) => /^(401|403)\b|invalid.{0,20}key|api.?key not valid|authenticat|permission/i.test(String(e && e.message));
-const isTempErr = (e) => /^(408|429|5\d\d)\b|abort|failed to fetch|fetch failed|network|timed? ?out/i.test(String(e && e.message));
+const isTempErr = (e) => /^(408|429|5\d\d)\b|연결 실패|abort|failed to fetch|fetch failed|network|timed? ?out/i.test(String(e && e.message));
 function chatCandidates() {
   const c = load();
   if (c.chatProvider !== 'auto') return key(c.chatProvider) ? [c.chatProvider] : [];
@@ -282,7 +302,7 @@ async function ttsEdge(text, voice) {
   return { mime: 'audio/mpeg', data: out };
 }
 async function ttsOpenAI(text, voice) {
-  const r = await fetch('https://api.openai.com/v1/audio/speech', {
+  const r = await netFetch('https://api.openai.com/v1/audio/speech', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('openai') },
     body: JSON.stringify({
       model: load().models.openaiTts, voice: OPENAI_VOICES[voice] || 'coral', input: text, response_format: 'mp3',
@@ -361,7 +381,7 @@ async function realtimeCall(sdp, opts = {}) {
   const fd = new FormData();
   fd.set('sdp', sdp);
   fd.set('session', JSON.stringify(session));
-  const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd });
+  const r = await netFetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd });
   const text = await r.text();
   if (!r.ok) {
     let msg = text; try { const j = JSON.parse(text); msg = (j.error && j.error.message) || text; } catch (e) {}
