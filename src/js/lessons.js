@@ -41,6 +41,9 @@
     showReady: ['Ready? Three, two, one!'],
     showSkip: ["That's okay! Let's try the next one."],
     listenAgain: ["I'm listening. Tell me!"],
+    sightStart: ["Let's learn sight words! We see these words every day."],
+    readThis: ['Can you read this word?'],
+    testQ: ['Listen carefully and choose.'],
     sayRight: ["Let's say it the right way together!"],
     goodFix: ['Perfect! Now you said it the right way!'],
     fixReview: ["Let's practice the sentences you were learning!"]

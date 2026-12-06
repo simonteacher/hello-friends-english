@@ -165,6 +165,7 @@
   };
 
   A.choose = async (C, st) => {
+    if (st.test) return chooseTest(C, st);
     const opts = HF.shuffle(st.options.slice());
     const card = (o) => `<button class="opt pop-in" data-id="${esc(o.id)}">${o.scene ? sceneHTML(o.scene, o.emoji) : o.emoji ? `<span class="opt-emoji">${o.emoji}</span>` : ''}${o.big ? `<span class="opt-big ${o.big.length > 3 ? 'mid' : ''}">${esc(o.big)}</span>` : ''}${o.label ? `<span class="opt-label">${esc(o.label)}</span>` : ''}</button>`;
     const head = st.prompt === 'listen' ? '<div class="listen-icon">👂 잘 듣고 골라요!</div>' : '';
@@ -207,6 +208,52 @@
       });
       C._rejectWait = () => reject(ABORT);
     });
+    await C.wait(300);
+  };
+
+  // 레벨 테스트용: 글자 자막·그림 힌트·다시 고르기·정답 표시 없음
+  async function chooseTest(C, st) {
+    const opts = HF.shuffle(st.options.slice());
+    const card = (o) => `<button class="opt pop-in" data-id="${esc(o.id)}">${o.scene ? sceneHTML(o.scene, o.emoji) : o.emoji ? `<span class="opt-emoji">${o.emoji}</span>` : ''}${o.big ? `<span class="opt-big ${o.big.length > 3 ? 'mid' : ''}">${esc(o.big)}</span>` : ''}${o.label ? `<span class="opt-label">${esc(o.label)}</span>` : ''}</button>`;
+    C.setBoard(`<div class="listen-icon">👂 잘 듣고 골라요! <small class="test-n">${st.n ? st.n + ' / ' + st.total : ''}</small></div><div class="opts n${opts.length}">${opts.map(card).join('')}</div>`);
+    const ask = () => C.say(st.say, { ko: '잘 듣고 골라요', caption: '👂 ...' });
+    C.replayFn = ask;
+    const buttons = [...C.ui.board.querySelectorAll('.opt')];
+    buttons.forEach((b) => (b.disabled = true));
+    await ask();
+    buttons.forEach((b) => (b.disabled = false));
+    await new Promise((resolve, reject) => {
+      buttons.forEach((b) => (b.onclick = () => {
+        if (!C.alive) return;
+        buttons.forEach((x) => { x.disabled = true; if (x !== b) x.classList.add('fade'); });
+        b.classList.add('chosen');
+        SFX.click();
+        if (b.dataset.id === String(st.answer)) C.stats.right++; else { C.stats.wrong++; C.mistakes++; }
+        resolve();
+      }));
+      C._rejectWait = () => reject(ABORT);
+    });
+    await C.wait(500);
+  }
+
+  // ---------------- 사이트워드: 단어만 보고 먼저 읽기 ----------------
+  A.flash = async (C, st) => {
+    C.setBoard(`<div class="show pop-in"><div class="show-big sight-big ${st.word.length > 4 ? 'long' : ''}">${esc(st.word)}</div></div><div class="mic-slot"></div>`);
+    const slot = () => C.ui.board.querySelector('.mic-slot');
+    C.replayFn = () => C.say(HF.PHRASES.readThis[0], { ko: '이 단어를 읽어 볼까요?' });
+    await C.say(HF.PHRASES.readThis[0], { ko: '이 단어를 읽어 볼까요?', anim: 'nod', caption: '👀 ?' });
+    C.ui.teacher.pose('listen');
+    slot().innerHTML = MIC_UI; SFX.listenStart();
+    const r = await C.listen(5000);
+    C.ui.teacher.pose('idle');
+    let ok = r.r === 'heard' || r.r === 'button';
+    if (r.text !== null && r.text !== undefined && st.word.length > 1) {
+      const cmp = window.HFSpeech.compare(st.word, r.text);
+      slot().innerHTML = heardHTML(cmp, r.text); ok = cmp.score >= 0.6;
+    } else slot().innerHTML = ok ? '<div class="mic-zone done pop-in">⭐ 잘 읽었어요! ⭐</div>' : '';
+    C.hooks.result(st.word, ok);
+    if (ok) { C.stats.right++; await C.praise(1); await C.say(st.say, { caption: st.word, ko: st.ko }); }
+    else { C.stats.wrong++; await C.say(rnd(HF.PHRASES.together), { anim: 'nod' }); await C.say(st.say, { caption: st.word, ko: st.ko }); }
     await C.wait(300);
   };
 

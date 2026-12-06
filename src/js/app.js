@@ -397,6 +397,7 @@
       bonus = 10 + stars * 5; xp = 30;
     } else if (o.kind === 'review') { S.logActivity('review'); bonus = 10; xp = 20; res.title = '🔁 복습 완료!'; }
     else if (o.kind === 'words') { S.logActivity('words', o.wordCount || 0); bonus = 8; xp = 15; res.title = '🧠 단어 학습 완료!'; }
+    else if (o.kind === 'sight') { S.logActivity('words', o.wordCount || 0); bonus = 8; xp = 15; res.title = '👀 사이트워드 완료!'; res.extra.push(`${ctx.stats.right}번 맞혔어요`); }
     else if (o.kind === 'reading') {
       const avg = ctx.stats.reads[0] || 0;
       const r = d.reads[o.ref] || { best: 0, times: 0 };

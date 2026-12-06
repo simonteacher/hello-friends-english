@@ -365,3 +365,16 @@ body { -webkit-touch-callout: none; overscroll-behavior: none; -webkit-text-size
 .mk-why { display: block; color: #6b5a33; }
 .mk-n { position: absolute; right: 10px; top: 6px; font-size: 13px; color: #888; }
 .muted { font-weight: 400; color: #999; font-size: 12px; }
+
+/* ===== v2.2 사이트워드 · 레벨 테스트 ===== */
+.t-red { background: linear-gradient(160deg, #ff8a8a, #f2545b); }
+.sight-big { font-size: 150px !important; letter-spacing: 2px; }
+.sight-big.long { font-size: 110px !important; }
+.sight-sent { font-family: var(--en); font-size: 34px; margin-top: 14px; background: #fff; border-radius: 16px; padding: 8px 20px; box-shadow: 0 3px 0 #e6e0f5; }
+.sight-sent mark { background: #ffe066; border-radius: 8px; padding: 0 6px; color: #3a2a00; }
+.sight-grid .wcard.sw { border: 0; cursor: pointer; font: inherit; }
+.sight-grid .wcard.sw b { font-size: 26px; }
+.sw-count { margin-left: auto; font-weight: 700; color: #7a6aa8; }
+.opt.chosen { outline: 5px solid #8b5cf6; transform: scale(1.04); }
+.test-n { margin-left: 10px; color: #8b7bb8; font-weight: 700; }
+.sight-actions { display: flex !important; gap: 14px; } .sight-actions .big-btn { flex: 1; margin: 0 !important; }

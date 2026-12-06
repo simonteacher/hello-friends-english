@@ -55,6 +55,7 @@
     const tiles = [
       { k: 'talk', e: '💬', t: '프리토킹', s: SP.AI.chatReady ? 'AI 원어민 선생님과 자유롭게 대화해요' : '연습 대화 (AI 키를 넣으면 자유 대화)', c: 't-blue' },
       { k: 'words', e: '🧠', t: '단어 학습', s: `Level ${freeLevel} 단어 ${HF.WORDS[freeLevel].length}개 · 익힌 단어 ${known}개`, c: 't-green' },
+      { k: 'sight', e: '👀', t: '사이트워드', s: `Level ${freeLevel} · ${HF.SIGHT[freeLevel - 1].words.length}개 · 보자마자 읽는 단어`, c: 't-red' },
       { k: 'reading', e: '📖', t: '원서 따라 읽기', s: `Level ${freeLevel} 그림책 ${HF.READERS.filter((r) => r.level === freeLevel).length}권 · 발음 점수`, c: 't-orange' },
       { k: 'ai', e: '🤖', t: 'AI 맞춤 수업', s: SP.AI.chatReady ? '내 약점과 관심사로 수업을 만들어요' : 'AI 키가 필요해요', c: 't-purple' },
       { k: 'review', e: '🔁', t: '복습', s: due ? `오늘 복습할 단어 ${due}개` : '틀렸던 단어를 다시 연습해요', c: 't-teal' },
@@ -108,6 +109,22 @@
       $('#w-new').onclick = () => { const pick = words.filter((w) => st(w) === 'new').slice(0, 8); startWords(pick.length >= 3 ? pick : shuffle(words).slice(0, 8), listLevel); };
       $('#w-all').onclick = () => startWords(shuffle(words).slice(0, 8), listLevel);
       if ($('#w-ai')) $('#w-ai').onclick = () => startWords(shuffle(aiWords).slice(0, 8), listLevel);
+    } else if (listKind === 'sight') {
+      const L = HF.SIGHT[listLevel - 1];
+      $('#list-title').textContent = '👀 사이트워드 · Level ' + L.level;
+      const st = (x) => { const w = d.words[x.w.toLowerCase()]; return !w ? 'new' : w.box >= 2 ? 'known' : 'learning'; };
+      const nNew = L.words.filter((x) => st(x) === 'new').length;
+      const nKnown = L.words.filter((x) => st(x) === 'known').length;
+      box.innerHTML = `<div class="word-actions sight-actions">
+          <button class="big-btn mid" id="sw-new"><span class="bb-ico">✨</span><b>${nNew ? `새 사이트워드 배우기 (${Math.min(4, nNew)}개)` : '다시 배우기 (4개)'}</b></button>
+          <button class="big-btn mid levels" id="sw-quiz"><span class="bb-ico">⚡</span><b>보자마자 읽기 (6개)</b></button>
+        </div>
+        <div class="word-legend"><span class="wl new">처음</span><span class="wl learning">배우는 중</span><span class="wl known">익혔어요</span><span class="sw-count">익힌 단어 ${nKnown} / ${L.words.length}</span></div>
+        <div class="word-grid sight-grid">${L.words.map((x) => `<button class="wcard sw ${st(x)}" data-w="${esc(x.w)}"><b>${esc(x.w)}</b><small>${esc(x.ko)}</small></button>`).join('')}</div>
+        <div class="li-note">👀 사이트워드는 그림으로 나타내기 어려운 자주 쓰는 단어(the, is, said…)예요. 소리 내서 풀어 읽기보다 <b>보자마자 읽는 것</b>이 목표예요. 단어를 누르면 선생님이 읽어 줘요.</div>`;
+      $$('.sw', box).forEach((b) => (b.onclick = () => { const x = L.words.find((y) => y.w === b.dataset.w); Voice.speak(HF.cap(x.w) + '!').then(() => Voice.speak(x.s)); }));
+      $('#sw-new').onclick = () => { SFX.click(); const fresh = L.words.filter((x) => st(x) === 'new'); startSight(L, (fresh.length ? fresh : shuffle(L.words.filter((x) => st(x) !== 'known').concat(L.words))).slice(0, 4), true); };
+      $('#sw-quiz').onclick = () => { SFX.click(); const seen = L.words.filter((x) => st(x) !== 'new'); startSight(L, shuffle(seen.length >= 3 ? seen : L.words).slice(0, 6), false); };
     } else if (listKind === 'song') {
       $('#list-title').textContent = '🎵 노래방';
       box.innerHTML = Object.entries(window.HF_SONGS).map(([k, s]) => `<button class="li-card pop-in" data-id="${k}"><span class="li-ico">${s.emoji}</span><b>${esc(s.title)}</b><small>가사를 보며 따라 불러요</small></button>`).join('');
@@ -172,6 +189,32 @@
     list.forEach((m) => steps.push({ type: 'repeat', say: m.fixed, target: m.fixed, mistake: true, ko: m.why ? '💡 ' + m.why : '바른 문장으로 말해 봐요', show: { html: `<div class="fix fix2 big"><div class="fix-diff">${SP.diffHTML(m.said, m.fixed)}</div></div>` } }));
     return steps;
   }
+  // ================= 사이트워드 =================
+  function sightSteps(L, picks, learn) {
+    const steps = [];
+    const mark = (x) => `<div class="sight-sent pop-in">${esc(x.s).replace(new RegExp(`\\b(${x.w.replace(/'/g, "'")})\\b`, 'i'), '<mark>$1</mark>')}</div>`;
+    picks.forEach((x) => S.addWord(x.w, { w: x.w, ko: x.ko, e: '👀', say: HF.cap(x.w) + '!', src: 'sight' }));
+    if (learn) picks.forEach((x) => {
+      const say = HF.cap(x.w) + '!';
+      steps.push({ type: 'say', say, ko: `${x.w} = ${x.ko}`, show: { big: x.w, sub: x.ko } });
+      steps.push({ type: 'say', say: x.s, ko: x.sko, show: { big: x.w, html: mark(x) } });
+      steps.push({ type: 'repeat', say, target: x.w, show: { big: x.w }, ko: `따라 말해요: ${x.w}` });
+    });
+    shuffle(picks).forEach((x) => {
+      const others = shuffle(L.words.filter((y) => y.w !== x.w)).slice(0, 2);
+      steps.push({ type: 'choose', sayList: [HF.PHRASES.findWord[0], HF.cap(x.w) + '!'], caption: '👂 잘 듣고 단어를 찾아요', ko: '들리는 단어를 찾아요!', answer: x.w, word: x.w, options: [x].concat(others).map((y) => ({ id: y.w, big: y.w })) });
+    });
+    shuffle(picks).forEach((x) => steps.push({ type: 'flash', word: x.w, say: HF.cap(x.w) + '!', ko: x.ko }));
+    return steps;
+  }
+  function startSight(L, picks, learn) {
+    APP.runSession({
+      kind: 'sight', wordCount: picks.length, title: `사이트워드 · Level ${L.level}`, emoji: '👀', noHello: true, back: 'list', level: L.level,
+      intro: HF.PHRASES.sightStart[0], introKo: '매일 보는 단어를 보자마자 읽어 봐요!', steps: sightSteps(L, picks, learn)
+    });
+  }
+  APP.startSight = (level, learn = true) => { const L = HF.SIGHT[level - 1]; startSight(L, L.words.slice(0, learn ? 4 : 6), learn); };
+
   function startWords(words, level) {
     APP.runSession({
       kind: 'words', wordCount: words.length, title: `단어 학습 · Level ${level}`, emoji: '🧠', noHello: true, back: 'list', level,
@@ -261,7 +304,7 @@
     APP.runSession({
       kind: 'placement', title: '레벨 테스트', emoji: '📝', noHello: true, noBye: true, back: 'home', level: 4,
       intro: HF.PHRASES.levelTest[0], introKo: '영어 실력을 알아봐요! 몰라도 괜찮아요.',
-      steps: HF.PLACEMENT.map((q) => Object.assign({}, q, { ko: '정답을 골라요' })),
+      steps: HF.PLACEMENT.map((q, i, all) => { const x = Object.assign({}, q, { test: true, n: i + 1, total: all.length, ko: '잘 듣고 골라요' }); delete x.show; return x; }),
       onStep: (st, firstTry) => { if (st.level && firstTry) score[st.level] = (score[st.level] || 0) + 1; },
       onFinish: () => {
         let rec = 1;
