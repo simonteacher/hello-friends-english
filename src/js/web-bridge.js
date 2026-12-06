@@ -27,8 +27,11 @@
   const CFG_KEY = 'hello-friends-ai';
   const DEFAULT_MODELS = {
     openaiChat: 'gpt-4.1-mini', openaiStt: 'gpt-4o-mini-transcribe', openaiTts: 'gpt-4o-mini-tts',
-    claudeChat: 'claude-haiku-5-5', openaiRealtime: 'gpt-realtime-mini', openaiRealtimeStt: 'gpt-4o-mini-transcribe'
+    claudeChat: 'claude-haiku-5-5', openaiRealtime: 'gpt-realtime-mini', openaiRealtimeStt: 'gpt-4o-mini-transcribe',
+    groqChat: 'openai/gpt-oss-20b', groqStt: 'whisper-large-v3-turbo', geminiChat: 'gemini-3.5-flash', geminiTts: 'gemini-3.1-flash-tts-preview'
   };
+  const GEMINI_VOICES = { emma: 'Leda', tom: 'Puck', kid: 'Kore' };
+  const PROVIDERS = ['openai', 'anthropic', 'groq', 'gemini'];
   const OPENAI_VOICES = { emma: 'coral', tom: 'ash', kid: 'fable' };
   const REALTIME_VOICES = { emma: 'marin', tom: 'cedar' };
   // 키를 그대로 두지 않도록 간단히 섞어서 저장 (완벽한 암호화는 아니에요)
@@ -40,18 +43,23 @@
   function load() {
     let c = {};
     try { c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch (e) {}
-    return Object.assign({ chatProvider: 'auto', sttProvider: 'auto', ttsProvider: 'auto', realtime: true, keys: {} }, c, { models: Object.assign({}, DEFAULT_MODELS, c.models || {}) });
+    return Object.assign({ chatProvider: 'auto', sttProvider: 'auto', ttsProvider: 'auto', realtime: true, geminiTier: 'free', keys: {} }, c, { models: Object.assign({}, DEFAULT_MODELS, c.models || {}) });
   }
   function save(c) { localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
   const key = (p) => dec(load().keys[p]);
-  function pickChat() { const c = load(); if (c.chatProvider !== 'auto') return key(c.chatProvider) ? c.chatProvider : null; return ['openai', 'anthropic'].find((p) => key(p)) || null; }
-  function pickStt() { const c = load(); if (c.sttProvider === 'off') return null; return key('openai') ? 'openai' : null; }
+  function pickChat() { const c = load(); if (c.chatProvider !== 'auto') return key(c.chatProvider) ? c.chatProvider : null; return ['openai', 'anthropic', 'groq', 'gemini'].find((p) => key(p)) || null; }
+  function pickStt() {
+    const c = load(); if (c.sttProvider === 'off') return null;
+    if (c.sttProvider !== 'auto') return ['openai', 'groq', 'gemini'].includes(c.sttProvider) && key(c.sttProvider) ? c.sttProvider : null;
+    return ['openai', 'groq', 'gemini'].find((p) => key(p)) || null;
+  }
   function publicConfig() {
     const c = load();
     const mask = (p) => { const k = key(p); return k ? '••••' + k.slice(-4) : ''; };
     return {
       chatProvider: c.chatProvider, sttProvider: c.sttProvider, ttsProvider: c.ttsProvider, models: c.models, realtime: c.realtime !== false,
-      keys: { openai: mask('openai'), anthropic: mask('anthropic') },
+      keys: { openai: mask('openai'), anthropic: mask('anthropic'), groq: mask('groq'), gemini: mask('gemini') }, geminiTier: c.geminiTier,
+      sttWho: pickStt(), chatWho: pickChat(),
       chatReady: !!pickChat(), sttReady: !!pickStt(), realtimeReady: c.realtime !== false && c.sttProvider !== 'off' && !!key('openai'), web: true
     };
   }
@@ -59,8 +67,9 @@
     const c = load();
     ['chatProvider', 'sttProvider', 'ttsProvider'].forEach((k) => { if (p[k]) c[k] = p[k]; });
     if (typeof p.realtime === 'boolean') c.realtime = p.realtime;
+    if (p.geminiTier === 'free' || p.geminiTier === 'paid') c.geminiTier = p.geminiTier;
     if (p.models) c.models = Object.assign({}, c.models, p.models);
-    if (p.keys) Object.entries(p.keys).filter(([k]) => k === 'openai' || k === 'anthropic').forEach(([k, v]) => {
+    if (p.keys) Object.entries(p.keys).filter(([k]) => PROVIDERS.includes(k)).forEach(([k, v]) => {
       if (v === null) delete c.keys[k];
       else if (typeof v === 'string' && v.trim() && !v.startsWith('••••')) c.keys[k] = enc(v.trim());
     });
@@ -99,6 +108,20 @@
       if (req.json) body.response_format = { type: 'json_object' };
       const j = await jfetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('openai') }, body: JSON.stringify(body) });
       out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    } else if (p === 'groq') {
+      const body = { model: m.groqChat, messages: [{ role: 'system', content: sys }].concat(msgs), max_completion_tokens: Math.max(max * 3, 1500) };
+      if (/gpt-oss|qwen/i.test(m.groqChat)) body.reasoning_effort = 'low';
+      if (req.json) body.response_format = { type: 'json_object' };
+      const j = await jfetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('groq') }, body: JSON.stringify(body) });
+      out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    } else if (p === 'gemini') {
+      const body = {
+        systemInstruction: { parts: [{ text: sys }] },
+        contents: msgs.map((x) => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })),
+        generationConfig: Object.assign({ maxOutputTokens: Math.max(max * 4, 2048) }, req.json ? { responseMimeType: 'application/json' } : {})
+      };
+      const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.geminiChat)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body) });
+      out = ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('');
     } else {
       const j = await jfetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -110,8 +133,23 @@
     return req.json ? parseJson(out) : out.trim();
   }
 
+  const b64 = (bytes) => { let bin = ''; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(bin); };
   async function stt(wavBytes) {
-    if (!pickStt()) throw new Error('NO_KEY');
+    const who = pickStt();
+    if (!who) throw new Error('NO_KEY');
+    if (who === 'groq') {
+      const fd = new FormData();
+      fd.append('file', new Blob([wavBytes], { type: 'audio/wav' }), 'speech.wav');
+      fd.append('model', load().models.groqStt); fd.append('language', 'en'); fd.append('response_format', 'json');
+      fd.append('prompt', 'A young child is speaking simple English to a teacher.');
+      const j = await jfetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('groq') }, body: fd });
+      return (j.text || '').trim();
+    }
+    if (who === 'gemini') {
+      const body = { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: b64(wavBytes) } }, { text: 'Transcribe exactly what the child says in English. Output only the words. If there is no speech, output nothing.' }] }], generationConfig: { maxOutputTokens: 1024 } };
+      const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(load().models.geminiChat)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body) });
+      return ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('').trim();
+    }
     const fd = new FormData();
     fd.append('file', new Blob([wavBytes], { type: 'audio/wav' }), 'speech.wav');
     fd.append('model', load().models.openaiStt);
@@ -122,9 +160,30 @@
   }
 
   // 패드에서는 무료 Edge 음성을 쓸 수 없어서: OpenAI 음성(키가 있을 때) → 없으면 기기 기본 음성
+  function wavFromPcm(pcm, rate = 24000) {
+    const buf = new ArrayBuffer(44 + pcm.length); const v = new DataView(buf);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.length, true);
+    new Uint8Array(buf, 44).set(pcm); return new Uint8Array(buf);
+  }
+  async function ttsGemini(text, voice) {
+    const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(load().models.geminiTts)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') },
+      body: JSON.stringify({ contents: [{ parts: [{ text: (voice === 'kid' ? 'Say cheerfully like a young child: ' : 'Say warmly and clearly like a friendly teacher: ') + text }] }],
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICES[voice] || 'Leda' } } } } })
+    });
+    const part = ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).find((x) => x.inlineData);
+    if (!part) return null;
+    const raw = atob(part.inlineData.data); const pcm = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) pcm[i] = raw.charCodeAt(i);
+    return { mime: 'audio/wav', data: wavFromPcm(pcm) };
+  }
   async function tts(text, voice) {
     const c = load();
-    if (c.ttsProvider === 'system' || !key('openai')) return null;
+    if (c.ttsProvider === 'system') return null;
+    if ((c.ttsProvider === 'gemini' || !key('openai')) && key('gemini')) { try { return await ttsGemini(text, voice); } catch (e) { if (!key('openai')) return null; } }
+    if (!key('openai')) return null;
     const r = await fetch('https://api.openai.com/v1/audio/speech', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('openai') },
       body: JSON.stringify({ model: c.models.openaiTts, voice: OPENAI_VOICES[voice] || 'coral', input: text, response_format: 'mp3',
@@ -156,7 +215,7 @@
   async function test() {
     const r = { chat: null, stt: pickStt() ? 'ready' : 'none', tts: null };
     try { r.chat = await chat({ system: 'You are a test.', messages: [{ role: 'user', content: 'Say "Hello friend!" only.' }], maxTokens: 30 }); } catch (e) { r.chat = 'ERROR: ' + e.message; }
-    try { const t = await tts('Hello! Nice to meet you!', 'emma'); r.tts = t ? `OK (OpenAI, ${Math.round(t.data.length / 1024)}KB)` : '기기 기본 음성 사용'; } catch (e) { r.tts = 'ERROR: ' + e.message; }
+    try { const t = await tts('Hello! Nice to meet you!', 'emma'); r.tts = t ? `OK (${t.mime}, ${Math.round(t.data.length / 1024)}KB)` : '기기 기본 음성 사용'; } catch (e) { r.tts = 'ERROR: ' + e.message; }
     return r;
   }
 

@@ -1,8 +1,9 @@
 /* =========================================================
    AI 엔진 (메인 프로세스에서만 실행 — API 키는 화면 쪽으로 절대 보내지 않음)
-   - 대화(chat): OpenAI / Anthropic Claude   (두 회사 모두 API 데이터를 모델 학습에 쓰지 않음이 기본)
-   - 음성 인식(STT): OpenAI
-   - 음성 합성(TTS): Microsoft Edge 신경망(무료, 선생님이 읽을 글자만 보냄) → OpenAI
+   - 대화(chat): OpenAI / Anthropic Claude / Groq(무료) / Google Gemini
+   - 음성 인식(STT): OpenAI / Groq(무료) / Gemini
+   - 음성 합성(TTS): Microsoft Edge 신경망(무료, 선생님이 읽을 글자만 보냄) → OpenAI → Gemini
+   - 학습 사용: OpenAI·Claude·Groq·Gemini 유료 = 학습에 안 씀 / Gemini 무료 = Google 개선에 쓰일 수 있음(관리자 화면 경고)
    - 아이 사진·영상: 어디에도 보내지 않음 (카메라 분석은 이 컴퓨터 안에서만)
    ========================================================= */
 const { app, safeStorage } = require('electron');
@@ -15,10 +16,16 @@ const DEFAULT_MODELS = {
   openaiStt: 'gpt-4o-mini-transcribe',
   openaiTts: 'gpt-4o-mini-tts',
   claudeChat: 'claude-haiku-5-5',
+  groqChat: 'openai/gpt-oss-20b',
+  groqStt: 'whisper-large-v3-turbo',
+  geminiChat: 'gemini-3.5-flash',
+  geminiTts: 'gemini-3.1-flash-tts-preview',
   openaiRealtime: 'gpt-realtime-mini',
   openaiRealtimeStt: 'gpt-4o-mini-transcribe'
 };
 const REALTIME_VOICES = { emma: 'marin', tom: 'cedar' };
+const GEMINI_VOICES = { emma: 'Leda', tom: 'Puck', kid: 'Kore' };
+const PROVIDERS = ['openai', 'anthropic', 'groq', 'gemini'];
 const EDGE_VOICES = { emma: 'en-US-AvaNeural', tom: 'en-US-AndrewNeural', kid: 'en-US-AnaNeural' };
 const OPENAI_VOICES = { emma: 'coral', tom: 'ash', kid: 'fable' };
 
@@ -42,14 +49,10 @@ function dec(s) {
 
 function load() {
   if (cfg) return cfg;
-  cfg = { chatProvider: 'auto', sttProvider: 'auto', ttsProvider: 'auto', realtime: true, keys: {}, models: { ...DEFAULT_MODELS } };
+  cfg = { chatProvider: 'auto', sttProvider: 'auto', ttsProvider: 'auto', realtime: true, geminiTier: 'free', keys: {}, models: { ...DEFAULT_MODELS } };
   try {
     const raw = JSON.parse(fs.readFileSync(cfgFile(), 'utf8'));
     cfg = { ...cfg, ...raw, models: { ...DEFAULT_MODELS, ...(raw.models || {}) }, keys: raw.keys || {} };
-    delete cfg.keys.gemini; // 어린이 앱에는 Gemini를 쓰지 않음 (약관상 18세 미만 대상 앱 금지)
-    if (cfg.chatProvider === 'gemini') cfg.chatProvider = 'auto';
-    if (cfg.sttProvider === 'gemini') cfg.sttProvider = 'auto';
-    if (cfg.ttsProvider === 'gemini') cfg.ttsProvider = 'auto';
   } catch (e) { /* 처음 실행 */ }
   return cfg;
 }
@@ -62,7 +65,8 @@ function publicConfig() {
   const mask = (p) => { const k = key(p); return k ? '••••' + k.slice(-4) : ''; };
   return {
     chatProvider: c.chatProvider, sttProvider: c.sttProvider, ttsProvider: c.ttsProvider, models: c.models,
-    keys: { openai: mask('openai'), anthropic: mask('anthropic') },
+    keys: { openai: mask('openai'), anthropic: mask('anthropic'), groq: mask('groq'), gemini: mask('gemini') }, geminiTier: c.geminiTier,
+    sttWho: pickStt(), chatWho: pickChat(),
     realtime: c.realtime !== false,
     chatReady: !!pickChat(), sttReady: !!pickStt(), realtimeReady: c.realtime !== false && c.sttProvider !== 'off' && !!key('openai')
   };
@@ -71,8 +75,9 @@ function setConfig(p) {
   const c = load();
   ['chatProvider', 'sttProvider', 'ttsProvider'].forEach((k) => { if (p[k]) c[k] = p[k]; });
   if (typeof p.realtime === 'boolean') c.realtime = p.realtime;
+  if (p.geminiTier === 'free' || p.geminiTier === 'paid') c.geminiTier = p.geminiTier;
   if (p.models) c.models = { ...c.models, ...p.models };
-  if (p.keys) Object.entries(p.keys).filter(([k]) => k === 'openai' || k === 'anthropic').forEach(([k, v]) => {
+  if (p.keys) Object.entries(p.keys).filter(([k]) => PROVIDERS.includes(k)).forEach(([k, v]) => {
     if (v === null) delete c.keys[k];
     else if (typeof v === 'string' && v.trim() && !v.startsWith('••••')) c.keys[k] = enc(v.trim());
   });
@@ -82,13 +87,14 @@ function setConfig(p) {
 
 function pickChat() {
   const c = load();
-  if (c.chatProvider !== 'auto' && c.chatProvider !== 'gemini') return key(c.chatProvider) ? c.chatProvider : null;
-  return ['openai', 'anthropic'].find((p) => key(p)) || null;
+  if (c.chatProvider !== 'auto') return key(c.chatProvider) ? c.chatProvider : null;
+  return ['openai', 'anthropic', 'groq', 'gemini'].find((p) => key(p)) || null;
 }
 function pickStt() {
   const c = load();
   if (c.sttProvider === 'off') return null;
-  return key('openai') ? 'openai' : null;
+  if (c.sttProvider !== 'auto') return ['openai', 'groq', 'gemini'].includes(c.sttProvider) && key(c.sttProvider) ? c.sttProvider : null;
+  return ['openai', 'groq', 'gemini'].find((p) => key(p)) || null;
 }
 
 async function jfetch(url, opts, timeout = 45000) {
@@ -124,6 +130,25 @@ async function chat(req) {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('openai') }, body: JSON.stringify(body)
     });
     out = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '';
+  } else if (p === 'groq') {
+    // Groq: OpenAI와 같은 방식 (무료 등급, 학습에 안 씀)
+    const body = { model: m.groqChat, messages: [{ role: 'system', content: sys }, ...req.messages.map((x) => ({ role: x.role, content: msgText(x.content) }))], max_completion_tokens: Math.max(max * 3, 1500) };
+    if (/gpt-oss|qwen/i.test(m.groqChat)) body.reasoning_effort = 'low';
+    if (req.json) body.response_format = { type: 'json_object' };
+    const j = await jfetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('groq') }, body: JSON.stringify(body)
+    });
+    out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+  } else if (p === 'gemini') {
+    const body = {
+      systemInstruction: { parts: [{ text: sys }] },
+      contents: req.messages.map((x) => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: msgText(x.content) }] })),
+      generationConfig: { maxOutputTokens: Math.max(max * 4, 2048), ...(req.json ? { responseMimeType: 'application/json' } : {}) }
+    };
+    const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.geminiChat)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body)
+    });
+    out = ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('');
   } else {
     const j = await jfetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -157,6 +182,29 @@ async function stt(wavBytes) {
     fd.append('prompt', 'A young child is speaking simple English to a teacher.');
     const j = await jfetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd });
     return (j.text || '').trim();
+  }
+  if (p === 'groq') {
+    const fd = new FormData();
+    fd.append('file', new Blob([buf], { type: 'audio/wav' }), 'speech.wav');
+    fd.append('model', load().models.groqStt);
+    fd.append('language', 'en');
+    fd.append('response_format', 'json');
+    fd.append('prompt', 'A young child is speaking simple English to a teacher.');
+    const j = await jfetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('groq') }, body: fd });
+    return (j.text || '').trim();
+  }
+  if (p === 'gemini') {
+    const body = {
+      contents: [{ role: 'user', parts: [
+        { inlineData: { mimeType: 'audio/wav', data: buf.toString('base64') } },
+        { text: 'Transcribe exactly what the child says in English. Output only the words. If there is no speech, output nothing.' }
+      ] }],
+      generationConfig: { maxOutputTokens: 1024 }
+    };
+    const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(load().models.geminiChat)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body)
+    });
+    return ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('').trim().replace(/^"|"$/g, '');
   }
   throw new Error('NO_KEY');
 }
@@ -199,6 +247,26 @@ async function ttsOpenAI(text, voice) {
   if (!r.ok) throw new Error('openai tts ' + r.status);
   return { mime: 'audio/mpeg', data: Buffer.from(await r.arrayBuffer()) };
 }
+function wavFromPcm(pcm, rate = 24000) {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+async function ttsGemini(text, voice) {
+  const j = await jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(load().models.geminiTts)}:generateContent`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: (voice === 'kid' ? 'Say cheerfully like a young child: ' : 'Say warmly and clearly like a friendly teacher: ') + text }] }],
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICES[voice] || 'Leda' } } } }
+    })
+  });
+  const part = ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).find((x) => x.inlineData);
+  if (!part) throw new Error('gemini tts empty');
+  return { mime: 'audio/wav', data: wavFromPcm(Buffer.from(part.inlineData.data, 'base64')) };
+}
+
 let edgeBroken = 0;
 async function tts(text, voice) {
   const c = load();
@@ -208,14 +276,15 @@ async function tts(text, voice) {
     const f = path.join(cacheDir(), `${id}.${ext}`);
     if (fs.existsSync(f)) return { mime: ext === 'mp3' ? 'audio/mpeg' : 'audio/wav', data: fs.readFileSync(f) };
   }
-  let order = ['edge', 'openai'];
-  if (c.ttsProvider === 'openai') order = ['openai', 'edge'];
+  let order = ['edge', 'openai', 'gemini'];
+  if (c.ttsProvider === 'openai') order = ['openai', 'edge', 'gemini'];
+  if (c.ttsProvider === 'gemini') order = ['gemini', 'edge', 'openai'];
   if (c.ttsProvider === 'system') return null;
   for (const p of order) {
     try {
       if (p === 'edge' && Date.now() - edgeBroken < 10 * 60 * 1000) continue;
       if (p !== 'edge' && !key(p)) continue;
-      const r = p === 'edge' ? await ttsEdge(text, voice) : await ttsOpenAI(text, voice);
+      const r = p === 'edge' ? await ttsEdge(text, voice) : p === 'openai' ? await ttsOpenAI(text, voice) : await ttsGemini(text, voice);
       fs.writeFileSync(path.join(cacheDir(), `${id}.${r.mime === 'audio/mpeg' ? 'mp3' : 'wav'}`), r.data);
       return r;
     } catch (e) {

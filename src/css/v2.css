@@ -325,3 +325,9 @@ body { -webkit-touch-callout: none; overscroll-behavior: none; -webkit-text-size
 @media (pointer: coarse) {
   .ft-input, .login-card input, .p-row input, .ai-make input { font-size: 20px; }
 }
+.tag { display: inline-block; font-size: 11px; font-weight: 400; padding: 1px 8px; border-radius: 99px; background: #e3f9ea; color: #2b8a3e; margin-left: 4px; vertical-align: middle; }
+.tag.free { background: #d3f9d8; color: #2b8a3e; }
+.tag.warn { background: #fff0f0; color: #e03131; }
+.warn-card { border: 3px solid #ffa8a8; background: #fff5f5; }
+.warn-card h3 { color: #c92a2a; }
+.privacy-card .pv-row.bad b:first-child { color: #e03131; }

@@ -648,7 +648,7 @@
     add('teacher', topic.opener);
     setChips(topic.turns[0].options.filter((o) => o.ok).map((o) => o.text));
     await C.say(topic.opener, { anim: 'wave', ko: topic.title });
-    if (!S.AI.sttReady && C.mic) C.ui.notice && C.ui.notice('음성인식은 OpenAI 키가 있고 관리자 설정에서 켜져 있어야 해요. 문장을 누르거나 글로 써 주세요.');
+    if (!S.AI.sttReady && C.mic) C.ui.notice && C.ui.notice('음성인식은 OpenAI·Groq(무료)·Gemini 키가 있고 관리자 설정에서 켜져 있어야 해요. 문장을 누르거나 글로 써 주세요.');
 
     chips.onclick = (e) => { const b = e.target.closest('.chip'); if (b) { SFX.click(); kidSays(b.textContent, false); } };
     input.onkeydown = (e) => { if (e.key === 'Enter' && input.value.trim()) { const t = input.value.trim(); input.value = ''; kidSays(t, false); } };

@@ -90,7 +90,7 @@
       $('#list-title').textContent = '📖 원서 따라 읽기';
       const books = HF.READERS.filter((r) => r.level === listLevel);
       box.innerHTML = books.map((b) => { const r = d.reads[b.id]; return `<button class="li-card book-card pop-in" data-id="${b.id}"><span class="li-ico">${b.emoji}</span><b>${esc(b.title)}</b><small>${b.pages.length}쪽 ${r ? `· 최고 ${Math.round(r.best * 100)}점 ${r.best >= 0.85 ? '🏆' : ''}` : '· 아직 안 읽었어요'}</small></button>`; }).join('') +
-        `<div class="li-note">선생님이 먼저 읽고 → 아이가 따라 읽어요. ${SP.AI.sttReady ? '🎧 AI가 단어마다 발음을 확인해서 초록/빨강으로 알려 줘요.' : '💡 OpenAI 키를 넣고 음성인식을 켜면 단어별 발음 점수를 알려 줘요.'}</div>`;
+        `<div class="li-note">선생님이 먼저 읽고 → 아이가 따라 읽어요. ${SP.AI.sttReady ? '🎧 AI가 단어마다 발음을 확인해서 초록/빨강으로 알려 줘요.' : '💡 OpenAI나 Groq(무료) 키를 넣으면 단어별 발음 점수를 알려 줘요.'}</div>`;
       $$('.li-card', box).forEach((b) => (b.onclick = () => { SFX.click(); startReading(HF.READERS.find((x) => x.id === b.dataset.id)); }));
     } else if (listKind === 'words') {
       $('#list-title').textContent = '🧠 단어 학습';
@@ -208,7 +208,7 @@
         <label>레벨 <select id="ai-level">${[1, 2, 3, 4, 5].map((n) => `<option ${n === d.level ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
         <button class="big-btn" id="ai-go" ${SP.AI.chatReady ? '' : 'disabled'}><span class="bb-ico">✨</span><b>만들기</b></button>
       </div>
-      ${SP.AI.chatReady ? '' : '<div class="li-note">💡 관리자 계정 → AI 설정에서 OpenAI 또는 Claude API 키를 넣어 주세요.</div>'}
+      ${SP.AI.chatReady ? '' : '<div class="li-note">💡 관리자 계정 → AI 설정에서 API 키를 넣어 주세요. Groq는 무료예요!</div>'}
       <h3 class="sub-h">내가 받은 AI 수업</h3>
       <div class="card-list">${d.aiLessons.length ? d.aiLessons.slice().reverse().map((L) => `<button class="li-card pop-in" data-id="${L.id}"><span class="li-ico">${L.emoji}</span><b>${esc(L.title)}</b><small>${esc(L.titleKo || '')} · Lv.${L.level} ${L.done ? '· ' + '⭐'.repeat(L.stars || 1) : '· 새 수업!'}</small></button>`).join('') : '<p class="empty">아직 없어요. 위에서 만들어 보세요!</p>'}</div>`;
     $$('.li-card', box).forEach((b) => (b.onclick = () => { SFX.click(); playAi(d.aiLessons.find((x) => x.id === b.dataset.id)); }));
