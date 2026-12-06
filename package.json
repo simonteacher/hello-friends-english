@@ -57,7 +57,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "seemon2002@gmail.com",
+        "owner": "simonteacher",
         "repo": "hello-friends-english",
         "releaseType": "release"
       }
