@@ -83,22 +83,32 @@
           if (!voiced) startIdx = chunks.length - 1;
           voiced += dt; lastVoice = now;
         }
-        if (voiced > 300 && !heard) { heard = true; o.onHeard && o.onHeard(); }
+        if (voiced > (o.minVoiceMs || 300) && !heard) { heard = true; o.onHeard && o.onHeard(); }
         if (heard && now - lastVoice > (o.silenceMs || 900)) finish('heard');
         if (!heard && now - t0 > maxMs) finish('timeout');
       };
     });
   }
 
-  async function transcribe(wav) {
+  async function transcribe(wav, hint) {
     if (!wav || !AI.sttReady) return null;
-    try { return await AI.call('stt', wav); } catch (e) { console.warn('stt', e.message); return null; }
+    try { return await AI.call('stt', wav, hint || ''); } catch (e) { console.warn('stt', e.message); return null; }
   }
 
   // ---------------- 발음 비교 ----------------
   const norm = (s) => String(s).toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9' ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
   const NUM = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10' };
-  const canon = (w) => (NUM[w] || w).replace(/'/g, '');
+  // 아이 발음을 음성인식이 다르게 적어도(소리가 같은 말) 맞게 인정
+  const SAME = {};
+  [['to', 'two', 'too', '2'], ['for', 'four', 'fore', '4'], ['one', 'won', '1'], ['eight', 'ate', '8'], ['see', 'sea', 'c'], ['be', 'bee', 'b'],
+    ['no', 'know'], ['i', 'eye', 'aye'], ['the', 'duh', 'da', 'thee', 'de', 'tha', 'thuh'], ['a', 'uh', 'ah', 'eh'], ['you', 'u', 'yu', 'ya'],
+    ['are', 'r'], ['by', 'buy', 'bye'], ['there', 'their', 'theyre'], ['right', 'write'], ['new', 'knew'], ['so', 'sew'], ['blue', 'blew'],
+    ['your', 'youre', 'yore'], ['its', 'it'], ['of', 'uv', 'off'], ['was', 'wuz', 'woz'], ['said', 'sed'], ['what', 'wat'], ['here', 'hear'],
+    ['where', 'wear', 'ware'], ['our', 'hour'], ['would', 'wood'], ['ten', '10'], ['six', '6'], ['three', '3'], ['five', '5'], ['nine', '9'], ['seven', '7'],
+    ['is', 'iz', 'his'], ['in', 'inn'], ['and', 'an', 'n'], ['on', 'an'], ['up', 'op'], ['me', 'mi'], ['my', 'mai'], ['we', 'wee', 'oui'], ['he', 'hee'],
+    ['go', 'goh'], ['do', 'doo', 'dew', 'due'], ['who', 'hoo'], ['not', 'knot'], ['some', 'sum'], ['which', 'witch'], ['wish', 'which'], ['made', 'maid']
+  ].forEach((g) => g.forEach((w) => { if (!SAME[w]) SAME[w] = g[0]; }));
+  const canon = (w) => { const x = String(w).replace(/'/g, ''); return SAME[x] || (NUM[x] || x); };
   function similar(a, b) {
     a = canon(a); b = canon(b);
     if (a === b) return true;
@@ -214,7 +224,9 @@ Allowed steps (use only these shapes):
 {"type":"talk","say":"Teacher question","ko":"Korean","options":[{"text":"Good answer","ok":true},{"text":"Another good answer","ok":true},{"text":"Silly wrong answer","ok":false}],"reply":"Teacher reaction"}
 {"type":"story","title":"Story title","say":"Let's read a story! Listen carefully.","ko":"이야기를 읽어요!","pages":[{"text":"Sentence","emoji":"🐱","ko":"Korean"}]}
 Use a story only for level 5 or higher (3-6 pages). Every option needs an emoji. Each choose must have exactly one correct answer.`;
-    const r = await AI.call('chat', { system: sys, messages: [{ role: 'user', content: 'Please make my lesson.' }], json: true, maxTokens: 3000 });
+    const ask = () => AI.call('chat', { system: sys, messages: [{ role: 'user', content: 'Please make my lesson.' }], json: true, maxTokens: 3000 });
+    let r;
+    try { r = await ask(); } catch (e) { if (/NO_KEY|AUTH/.test(e.message)) throw e; r = await ask(); }
     return validateLesson(r, ctx.level);
   }
 
@@ -271,7 +283,21 @@ Return JSON: {"title":"short English title","titleKo":"Korean","emoji":"one emoj
     if (!CAT_PROMPTS[ctx.cat]) return makeLesson(ctx);
     const focus = ctx.words && ctx.words.length && ctx.cat === 'words' ? ` Include some of these words the child finds difficult if they fit: ${ctx.words.map((w) => w.w).join(', ')}.` : '';
     const sys = persona(ctx) + '\n' + CAT_PROMPTS[ctx.cat](ctx) + focus + '\nUse simple, natural English for the level. Every emoji must clearly match its word.';
-    const r = await AI.call('chat', { system: sys, messages: [{ role: 'user', content: 'Please make the lesson now. Child interests: ' + (ctx.interests || 'animals, food, play') }], json: true, maxTokens: 3000 });
+    const ask = () => AI.call('chat', { system: sys, messages: [{ role: 'user', content: 'Please make the lesson now. Child interests: ' + (ctx.interests || 'animals, food, play') }], json: true, maxTokens: 3000 });
+    let r;
+    try { r = await ask(); } catch (e) {
+      // 키 문제가 아니면 한 번 더 (AI가 가끔 형식을 틀리거나 늦어요)
+      if (/NO_KEY|AUTH/.test(e.message)) throw e;
+      r = await ask();
+    }
+    // AI가 이름을 조금 다르게 써도 받아요
+    const alias = (to, ...from) => { if (!r[to]) for (const f of from) if (r[f]) { r[to] = r[f]; break; } };
+    if (r && r.lesson && typeof r.lesson === 'object') r = Object.assign({}, r.lesson, r);
+    alias('words', 'vocabulary', 'items', 'wordList');
+    alias('pages', 'story', 'storyPages');
+    alias('quiz', 'questions');
+    alias('sentences', 'examples');
+    alias('turns', 'guidedTurns');
     const base = { cat: ctx.cat, level: ctx.level, topic: ctx.topic, title: TX(r.title, 50) || 'My Lesson', titleKo: TX(r.titleKo, 50), emoji: EMO(r.emoji).slice(0, 8) };
     const arr = (x, n) => (Array.isArray(x) ? x : []).slice(0, n);
     const need = (cond) => { if (!cond) throw new Error('AI가 만든 수업이 너무 짧아요. 다시 시도해 주세요.'); };
@@ -283,7 +309,7 @@ Return JSON: {"title":"short English title","titleKo":"Korean","emoji":"one emoj
       }
       case 'sight': {
         const sentences = arr(r.sentences, 8).filter((x) => x && x.s).map((x) => ({ w: TX(x.w, 20), s: TX(x.s), sko: TX(x.sko), e: EMO(x.e) }));
-        const story = arr(r.story, 6).filter((p) => p && p.text).map((p) => ({ text: TX(p.text), emoji: EMO(p.emoji), ko: TX(p.ko) }));
+        const story = arr(Array.isArray(r.story) ? r.story : r.pages, 6).filter((p) => p && p.text).map((p) => ({ text: TX(p.text), emoji: EMO(p.emoji), ko: TX(p.ko) }));
         return Object.assign(base, { sentences, story });
       }
       case 'story': {

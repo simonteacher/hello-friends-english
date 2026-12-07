@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('hf', {
     config: () => ipcRenderer.invoke('ai-config'),
     setConfig: (p) => ipcRenderer.invoke('ai-config-set', p),
     chat: (req) => ipcRenderer.invoke('ai-chat', req),
-    stt: (bytes) => ipcRenderer.invoke('ai-stt', bytes),
+    stt: (bytes, hint) => ipcRenderer.invoke('ai-stt', bytes, hint),
     tts: (text, voice) => ipcRenderer.invoke('ai-tts', text, voice),
     test: () => ipcRenderer.invoke('ai-test'),
     realtime: (sdp, opts) => ipcRenderer.invoke('ai-realtime', sdp, opts)

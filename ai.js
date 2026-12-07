@@ -151,13 +151,15 @@ async function chatWith(p, req) {
   const m = load().models;
   const sys = req.system + (req.json ? '\nRespond with ONLY a valid JSON object. No markdown, no code fences.' : '');
   const max = req.maxTokens || 600;
+  // 수업 만들기처럼 긴 응답은 무료 등급에서 1분 넘게 걸릴 수 있어요
+  const tmo = max > 1000 ? 150000 : max >= 800 ? 90000 : 40000;
   let out = '';
   if (p === 'openai') {
     const body = { model: m.openaiChat, messages: [{ role: 'system', content: sys }, ...req.messages.map((m) => ({ role: m.role, content: msgText(m.content) }))], max_completion_tokens: max };
     if (req.json) body.response_format = { type: 'json_object' };
     const j = await jfetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('openai') }, body: JSON.stringify(body)
-    });
+    }, tmo);
     out = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '';
   } else if (p === 'groq') {
     // Groq: OpenAI와 같은 방식 (무료 등급, 학습에 안 씀)
@@ -166,7 +168,7 @@ async function chatWith(p, req) {
     if (req.json) body.response_format = { type: 'json_object' };
     const j = await jfetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('groq') }, body: JSON.stringify(body)
-    });
+    }, tmo);
     out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
   } else if (p === 'gemini') {
     const body = {
@@ -176,14 +178,16 @@ async function chatWith(p, req) {
     };
     const j = await retry429(() => jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.geminiChat)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body)
-    }, 30000));
-    out = ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('');
+    }, tmo));
+    const cand = (j.candidates || [])[0] || {};
+    out = ((cand.content || { parts: [] }).parts || []).filter((x) => !x.thought).map((x) => x.text || '').join('');
+    if (!out.trim()) throw new Error(`Gemini가 빈 답을 보냈어요 (${cand.finishReason || (j.promptFeedback && j.promptFeedback.blockReason) || 'EMPTY'})`);
   } else {
     const j = await jfetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': key('anthropic'), 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({ model: m.claudeChat, system: sys, max_tokens: max, messages: req.messages.map((m) => ({ role: m.role, content: msgText(m.content) })) })
-    });
+    }, tmo);
     out = (j.content || []).filter((x) => x.type === 'text').map((x) => x.text).join('');
   }
   if (req.json) return parseJson(out);
@@ -194,7 +198,7 @@ async function chatWith(p, req) {
 const NAMES_KO = { openai: 'OpenAI', anthropic: 'Claude', groq: 'Groq', gemini: 'Gemini' };
 const badKey = {};
 const isAuthErr = (e) => /^(401|403)\b|invalid.{0,20}key|api.?key not valid|authenticat|permission/i.test(String(e && e.message));
-const isTempErr = (e) => /^(408|429|5\d\d)\b|연결 실패|abort|failed to fetch|fetch failed|network|timed? ?out/i.test(String(e && e.message));
+const isTempErr = (e) => /^(408|429|5\d\d)\b|연결 실패|빈 답|abort|failed to fetch|fetch failed|network|timed? ?out/i.test(String(e && e.message));
 function chatCandidates() {
   const c = load();
   if (c.chatProvider !== 'auto') return key(c.chatProvider) ? [c.chatProvider] : [];
@@ -235,7 +239,7 @@ function parseJson(s) {
 }
 
 // ------------------------------- 음성 인식 -------------------------------
-async function stt(wavBytes) {
+async function stt(wavBytes, hint) {
   const p = pickStt();
   if (!p) throw new Error('NO_KEY');
   const buf = Buffer.from(wavBytes);
@@ -244,7 +248,7 @@ async function stt(wavBytes) {
     fd.append('file', new Blob([buf], { type: 'audio/wav' }), 'speech.wav');
     fd.append('model', load().models.openaiStt);
     fd.append('language', 'en');
-    fd.append('prompt', 'A young child is speaking simple English to a teacher.');
+    fd.append('prompt', 'A young child is speaking simple English to a teacher.' + (hint ? ' The child is practicing: ' + String(hint).slice(0, 120) + '.' : ''));
     const j = await jfetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd }, 20000);
     return (j.text || '').trim();
   }
@@ -254,7 +258,7 @@ async function stt(wavBytes) {
     fd.append('model', load().models.groqStt);
     fd.append('language', 'en');
     fd.append('response_format', 'json');
-    fd.append('prompt', 'A young child is speaking simple English to a teacher.');
+    fd.append('prompt', 'A young child is speaking simple English to a teacher.' + (hint ? ' The child is practicing: ' + String(hint).slice(0, 120) + '.' : ''));
     const j = await retry429(() => jfetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('groq') }, body: fd }, 20000));
     return (j.text || '').trim();
   }
@@ -262,7 +266,7 @@ async function stt(wavBytes) {
     const body = {
       contents: [{ role: 'user', parts: [
         { inlineData: { mimeType: 'audio/wav', data: buf.toString('base64') } },
-        { text: 'Transcribe exactly what the child says in English. Output only the words. If there is no speech, output nothing.' }
+        { text: 'Transcribe exactly what the child says in English. Output only the words. If there is no speech, output nothing.' + (hint ? ' The child was asked to say: ' + String(hint).slice(0, 120) + '. If what you hear sounds like that, spell it the same way.' : '') }
       ] }],
       generationConfig: { maxOutputTokens: 400, ...think(load().models.geminiChat, 100) }
     };

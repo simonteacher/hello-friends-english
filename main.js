@@ -95,7 +95,7 @@ const wrap = (fn) => async (e, ...a) => { try { return { ok: true, data: await f
 ipcMain.handle('ai-config', wrap(() => AI.publicConfig()));
 ipcMain.handle('ai-config-set', wrap((p) => AI.setConfig(p)));
 ipcMain.handle('ai-chat', wrap((req) => AI.chat(req)));
-ipcMain.handle('ai-stt', wrap((bytes) => AI.stt(bytes)));
+ipcMain.handle('ai-stt', wrap((bytes, hint) => AI.stt(bytes, hint)));
 ipcMain.handle('ai-tts', wrap(async (text, voice) => { const r = await AI.tts(text, voice); return r ? { mime: r.mime, data: new Uint8Array(r.data) } : null; }));
 ipcMain.handle('ai-test', wrap(() => AI.test()));
 ipcMain.handle('ai-realtime', wrap((sdp, opts) => AI.realtimeCall(sdp, opts)));

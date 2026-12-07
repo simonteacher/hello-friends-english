@@ -74,7 +74,7 @@
     }
 
     // 마이크로 아이 목소리 듣기 (+ AI 음성인식)
-    async listen(maxMs = 5500) {
+    async listen(maxMs = 5500, opt = {}) {
       const S = window.HFSpeech;
       const meter = this.ui.board.querySelector('.mic-meter i');
       const btn = this.ui.board.querySelector('.said-btn');
@@ -92,7 +92,7 @@
       } else {
         if (btn) btn.onclick = () => { SFX.click(); stopRef.stop && stopRef.stop(); };
         cap = await S.capture(this.mic, {
-          maxMs, stopRef, cancelRef,
+          maxMs, stopRef, cancelRef, minVoiceMs: opt.short ? 120 : 260, silenceMs: opt.short ? 700 : 900,
           onLevel: (v, heard) => { if (meter) { meter.style.width = Math.round(v * 100) + '%'; meter.parentElement.classList.toggle('ok', heard); } }
         });
       }
@@ -102,7 +102,9 @@
       if (cap.heard && cap.wav && S.AI.sttReady) {
         if (label) label.textContent = '듣고 있어요…';
         this.ui.teacher.pose('think');
-        text = await S.transcribe(cap.wav);
+        text = await S.transcribe(cap.wav, opt.hint);
+        // 음성인식이 아무것도 못 적으면 '틀림'이 아니라 '알아듣지 못함'
+        if (text !== null && !String(text).replace(/[^a-z0-9]/gi, '')) text = null;
         this.ui.teacher.pose('idle');
         this.check();
       }
@@ -138,7 +140,7 @@
       C.ui.teacher.pose('listen');
       slot().innerHTML = MIC_UI;
       SFX.listenStart();
-      const r = await C.listen(st.target.length > 14 ? 7500 : 5500);
+      const r = await C.listen(st.target.length > 14 ? 7500 : 5500, { hint: st.target, short: !/\s/.test(st.target.trim()) });
       C.ui.teacher.pose('idle');
       if (r.text !== null && r.text !== undefined && !isLetter) {
         const cmp = window.HFSpeech.compare(st.target, r.text);
@@ -366,7 +368,7 @@
     await C.say(HF.PHRASES.readThis[0], { ko: '이 단어를 읽어 볼까요?', anim: 'nod', caption: '👀 ?' });
     C.ui.teacher.pose('listen');
     slot().innerHTML = MIC_UI; SFX.listenStart();
-    const r = await C.listen(5000);
+    const r = await C.listen(5500, { hint: st.word, short: true });
     C.ui.teacher.pose('idle');
     let ok = r.r === 'heard' || r.r === 'button';
     if (r.text !== null && r.text !== undefined && st.word.length > 1) {
@@ -634,7 +636,7 @@
         if (i === 0 && attempt === 0) await C.say(HF.PHRASES.readYou[0], { ko: '이제 따라 읽어 봐요!', caption: '🎤 ' + p.text });
         C.ui.board.querySelector('.read-slot').innerHTML = MIC_UI.replace('따라 말해요!', '소리 내어 읽어요!');
         C.ui.teacher.pose('listen'); SFX.listenStart();
-        const r = await C.listen(Math.min(12000, 4000 + p.text.length * 120));
+        const r = await C.listen(Math.min(12000, 4000 + p.text.length * 120), { hint: p.text });
         C.ui.teacher.pose('idle');
         C.ui.board.querySelector('.read-slot').innerHTML = '';
         if (skip) break;
@@ -708,7 +710,7 @@
         for (let attempt = 0; attempt < 2 && !ended; attempt++) {
           await C.say(fixed, { anim: 'nod', caption: fixed });
           slot.innerHTML = MIC_UI; SFX.listenStart(); C.ui.teacher.pose('listen');
-          const r = await C.listen(fixed.length > 14 ? 7500 : 5500);
+          const r = await C.listen(fixed.length > 14 ? 7500 : 5500, { hint: fixed });
           C.ui.teacher.pose('idle');
           let ok = r.r === 'heard' || r.r === 'button', score = ok ? 1 : 0;
           if (r.text) { const cmp = S.compare(fixed, r.text); score = cmp.score; ok = cmp.score >= 0.7; slot.innerHTML = heardHTML(cmp, r.text); }

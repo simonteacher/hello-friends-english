@@ -323,7 +323,13 @@
       } catch (e) {
         console.error(e);
         APP.go('list');
-        APP.popup(`<div class="pop-big">😥</div><h3>수업을 만들지 못했어요</h3><p>${esc(e.message === 'NO_KEY' ? 'AI 키가 설정되지 않았어요.' : e.message)}</p>`);
+        const m = String(e.message || '');
+        const why = m === 'NO_KEY' ? 'AI 키가 설정되지 않았어요.'
+          : /AUTH|401|403/.test(m) ? 'AI 키가 맞지 않아요. 관리자 → AI 설정 → 연결 테스트로 확인해 주세요.'
+          : /429|exhausted|quota|rate/i.test(m) ? '무료 사용량을 잠깐 다 썼어요. 1~2분 뒤에 다시 눌러 주세요.'
+          : /abort|timed? ?out|연결 실패|fetch/i.test(m) ? 'AI가 너무 오래 걸리거나 인터넷 연결이 불안정해요. 잠시 후 다시 눌러 주세요.'
+          : /이해하지 못|JSON|빈 답|짧아요/.test(m) ? 'AI가 수업을 이상하게 만들었어요. 한 번 더 눌러 주세요.' : m;
+        APP.popup(`<div class="pop-big">😥</div><h3>수업을 만들지 못했어요</h3><p>${esc(why)}</p><p style="font-size:11px;color:#aaa">${esc(m.slice(0, 160))}</p>`);
       }
     };
   }

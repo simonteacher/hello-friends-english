@@ -117,18 +117,19 @@
     const m = load().models;
     const sys = req.system + (req.json ? '\nRespond with ONLY a valid JSON object. No markdown, no code fences.' : '');
     const max = req.maxTokens || 600;
+    const tmo = max > 1000 ? 150000 : max >= 800 ? 90000 : 40000;
     const msgs = req.messages.map((x) => ({ role: x.role, content: msgText(x.content) }));
     let out = '';
     if (p === 'openai') {
       const body = { model: m.openaiChat, messages: [{ role: 'system', content: sys }].concat(msgs), max_completion_tokens: max };
       if (req.json) body.response_format = { type: 'json_object' };
-      const j = await jfetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('openai') }, body: JSON.stringify(body) });
+      const j = await jfetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('openai') }, body: JSON.stringify(body) }, tmo);
       out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
     } else if (p === 'groq') {
       const body = { model: m.groqChat, messages: [{ role: 'system', content: sys }].concat(msgs), max_completion_tokens: Math.max(max * 3, 1500) };
       if (/gpt-oss|qwen/i.test(m.groqChat)) body.reasoning_effort = 'low';
       if (req.json) body.response_format = { type: 'json_object' };
-      const j = await jfetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('groq') }, body: JSON.stringify(body) });
+      const j = await jfetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('groq') }, body: JSON.stringify(body) }, tmo);
       out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
     } else if (p === 'gemini') {
       const body = {
@@ -136,14 +137,16 @@
         contents: msgs.map((x) => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })),
         generationConfig: Object.assign({ maxOutputTokens: Math.max(max * 4, 2048) }, think(m.geminiChat, max), req.json ? { responseMimeType: 'application/json' } : {})
       };
-      const j = await retry429(() => jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.geminiChat)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body) }, 30000));
-      out = ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('');
+      const j = await retry429(() => jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.geminiChat)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body) }, tmo));
+      const cand = (j.candidates || [])[0] || {};
+      out = ((cand.content || { parts: [] }).parts || []).filter((x) => !x.thought).map((x) => x.text || '').join('');
+      if (!out.trim()) throw new Error(`Gemini가 빈 답을 보냈어요 (${cand.finishReason || (j.promptFeedback && j.promptFeedback.blockReason) || 'EMPTY'})`);
     } else {
       const j = await jfetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': key('anthropic'), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
         body: JSON.stringify({ model: m.claudeChat, system: sys, max_tokens: max, messages: msgs })
-      });
+      }, tmo);
       out = (j.content || []).filter((x) => x.type === 'text').map((x) => x.text).join('');
     }
     return req.json ? parseJson(out) : out.trim();
@@ -186,19 +189,19 @@
   }
 
   const b64 = (bytes) => { let bin = ''; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(bin); };
-  async function stt(wavBytes) {
+  async function stt(wavBytes, hint) {
     const who = pickStt();
     if (!who) throw new Error('NO_KEY');
     if (who === 'groq') {
       const fd = new FormData();
       fd.append('file', new Blob([wavBytes], { type: 'audio/wav' }), 'speech.wav');
       fd.append('model', load().models.groqStt); fd.append('language', 'en'); fd.append('response_format', 'json');
-      fd.append('prompt', 'A young child is speaking simple English to a teacher.');
+      fd.append('prompt', 'A young child is speaking simple English to a teacher.' + (hint ? ' The child is practicing: ' + String(hint).slice(0, 120) + '.' : ''));
       const j = await retry429(() => jfetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('groq') }, body: fd }, 20000));
       return (j.text || '').trim();
     }
     if (who === 'gemini') {
-      const body = { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: b64(wavBytes) } }, { text: 'Transcribe exactly what the child says in English. Output only the words. If there is no speech, output nothing.' }] }], generationConfig: Object.assign({ maxOutputTokens: 400 }, think(load().models.geminiChat, 100)) };
+      const body = { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: b64(wavBytes) } }, { text: 'Transcribe exactly what the child says in English. Output only the words. If there is no speech, output nothing.' + (hint ? ' The child was asked to say: ' + String(hint).slice(0, 120) + '. If what you hear sounds like that, spell it the same way.' : '') }] }], generationConfig: Object.assign({ maxOutputTokens: 400 }, think(load().models.geminiChat, 100)) };
       const j = await retry429(() => jfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(load().models.geminiChat)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key('gemini') }, body: JSON.stringify(body) }, 20000));
       return ((((j.candidates || [])[0] || {}).content || { parts: [] }).parts || []).map((x) => x.text || '').join('').trim();
     }
@@ -206,7 +209,7 @@
     fd.append('file', new Blob([wavBytes], { type: 'audio/wav' }), 'speech.wav');
     fd.append('model', load().models.openaiStt);
     fd.append('language', 'en');
-    fd.append('prompt', 'A young child is speaking simple English to a teacher.');
+    fd.append('prompt', 'A young child is speaking simple English to a teacher.' + (hint ? ' The child is practicing: ' + String(hint).slice(0, 120) + '.' : ''));
     const j = await jfetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key('openai') }, body: fd }, 20000);
     return (j.text || '').trim();
   }
