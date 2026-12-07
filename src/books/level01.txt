@@ -1,0 +1,143 @@
+# l1-5|1|동물 · 패턴책|I Am a Cat|🐱
+I am a cat.|🐱|나는 고양이예요.
+I am a dog.|🐶|나는 강아지예요.
+I am a bird.|🐦|나는 새예요.
+I am a fish.|🐟|나는 물고기예요.
+I am me!|🧒|나는 나예요!
+? Which animal is in the story? | 이야기에 나온 동물은? | 🐦 bird | 🐘 elephant | 🐍 snake
+? Who is me at the end? | 마지막에 나온 것은? | 🧒 a child | 🐱 a cat | 🐟 a fish
+
+# l1-6|1|탈것 · 패턴책|Go, Go, Go!|🚗
+The car can go.|🚗|자동차가 가요.
+The bus can go.|🚌|버스가 가요.
+The train can go.|🚆|기차가 가요.
+The boat can go.|⛵|배가 가요.
+Stop! Red light!|🚦|멈춰! 빨간불!
+? What goes on water? | 물 위로 가는 것은? | ⛵ boat | 🚗 car | 🚆 train
+? What do we do at a red light? | 빨간불에는 어떻게 해요? | ✋ stop | 🏃 run | 💃 dance
+
+# l1-7|1|색깔 · 패턴책|Red, Red, Red|🍓
+A red apple.|🍎|빨간 사과.
+A red car.|🚗|빨간 자동차.
+A red heart.|❤️|빨간 하트.
+A red strawberry.|🍓|빨간 딸기.
+I like red!|😊|나는 빨간색이 좋아요!
+? What color is in the story? | 이야기에 나온 색은? | 🔴 red | 🔵 blue | 🟡 yellow
+? Which one is red? | 빨간 것은? | 🍓 strawberry | 🍌 banana | 🥦 broccoli
+
+# l1-8|1|숫자 · 세기|One, Two, Three|🔢
+One sun.|☀️|해 하나.
+Two eyes.|👀|눈 둘.
+Three balls.|⚽|공 셋.
+Four cats.|🐱|고양이 넷.
+Five fingers!|🖐️|손가락 다섯!
+? How many eyes? | 눈은 몇 개? | 2️⃣ two | 1️⃣ one | 5️⃣ five
+? How many fingers? | 손가락은 몇 개? | 5️⃣ five | 3️⃣ three | 2️⃣ two
+
+# l1-9|1|몸 · 놀이책|Clap, Clap!|👏
+Clap your hands.|👏|손뼉을 쳐요.
+Stamp your feet.|🦶|발을 굴러요.
+Nod your head.|🙂|고개를 끄덕여요.
+Touch your nose.|👃|코를 만져요.
+Now jump!|🦘|이제 점프!
+? What do we clap? | 무엇으로 손뼉을 치나요? | 👏 hands | 🦶 feet | 👃 nose
+? What do we do at the end? | 마지막에 무엇을 하나요? | 🦘 jump | 😴 sleep | 🍽️ eat
+
+# l1-10|1|음식 · 일상|Lunch Time|🍱
+Here is rice.|🍚|밥이 있어요.
+Here is soup.|🍲|국이 있어요.
+Here is fish.|🐟|생선이 있어요.
+Here is milk.|🥛|우유가 있어요.
+Thank you, Mom!|👩|고마워요, 엄마!
+? What can we drink? | 마실 수 있는 것은? | 🥛 milk | 🍚 rice | 🐟 fish
+? Who do we thank? | 누구에게 고맙다고 했나요? | 👩 Mom | 👴 Grandpa | 🐶 the dog
+
+# l1-11|1|날씨 · 패턴책|Sun and Rain|🌦️
+I see the sun.|☀️|해가 보여요.
+I see a cloud.|☁️|구름이 보여요.
+I see the rain.|🌧️|비가 보여요.
+I see the snow.|❄️|눈이 보여요.
+I see a rainbow!|🌈|무지개가 보여요!
+? What do we see at the end? | 마지막에 본 것은? | 🌈 rainbow | 🌙 moon | ⭐ star
+? What is cold and white? | 차갑고 하얀 것은? | ❄️ snow | ☀️ sun | 🌈 rainbow
+
+# l1-12|1|장난감 · 일상|My Toys|🧸
+This is my ball.|⚽|이건 내 공이에요.
+This is my doll.|🪆|이건 내 인형이에요.
+This is my kite.|🪁|이건 내 연이에요.
+This is my drum.|🥁|이건 내 북이에요.
+I love my toys!|🧒|나는 내 장난감이 좋아요!
+? Which toy can fly? | 날 수 있는 장난감은? | 🪁 kite | ⚽ ball | 🥁 drum
+? Which toy makes a sound? | 소리 나는 장난감은? | 🥁 drum | 🪆 doll | ⚽ ball
+
+# l1-13|1|가족 · 패턴책|I Love You|💕
+I love Mom.|👩|엄마 사랑해요.
+I love Dad.|👨|아빠 사랑해요.
+I love Grandma.|👵|할머니 사랑해요.
+I love my baby sister.|👶|아기 동생 사랑해요.
+And they love me!|💕|그리고 모두 나를 사랑해요!
+? Who is in the story? | 이야기에 나온 사람은? | 👵 Grandma | 👮 a police officer | 🤡 a clown
+? Who is little? | 작은 아기는 누구? | 👶 baby sister | 👨 Dad | 👩 Mom
+
+# l1-14|1|바다 · 동물|In the Sea|🌊
+A fish swims.|🐟|물고기가 헤엄쳐요.
+A crab walks.|🦀|게가 걸어요.
+A whale sings.|🐋|고래가 노래해요.
+An octopus hides.|🐙|문어가 숨어요.
+I swim too!|🏊|나도 헤엄쳐요!
+? Who sings? | 노래하는 동물은? | 🐋 whale | 🦀 crab | 🐙 octopus
+? Who hides? | 숨는 동물은? | 🐙 octopus | 🐟 fish | 🐋 whale
+
+# l1-15|1|감정 · 얼굴|How Do You Feel?|😀
+I am happy.|😀|나는 기뻐요.
+I am sad.|😢|나는 슬퍼요.
+I am angry.|😠|나는 화나요.
+I am sleepy.|😴|나는 졸려요.
+Hug me, please!|🤗|안아 주세요!
+? Which face is sad? | 슬픈 얼굴은? | 😢 sad | 😀 happy | 😴 sleepy
+? What does the child want at the end? | 마지막에 원하는 것은? | 🤗 a hug | 🍰 cake | 📺 TV
+
+# l1-16|1|농장 · 소리|Who Says Moo?|🐮
+Moo, says the cow.|🐮|음매, 소가 말해요.
+Baa, says the sheep.|🐑|매에, 양이 말해요.
+Oink, says the pig.|🐷|꿀꿀, 돼지가 말해요.
+Cluck, says the hen.|🐔|꼬꼬, 닭이 말해요.
+Hello, says me!|👋|안녕, 내가 말해요!
+? What does the pig say? | 돼지는 뭐라고 하나요? | 🐷 Oink | 🐮 Moo | 🐑 Baa
+? Who says baa? | 매에 하는 동물은? | 🐑 sheep | 🐔 hen | 🐮 cow
+
+# l1-17|1|과일 · 색깔|Yellow Fruit|🍌
+A banana is yellow.|🍌|바나나는 노래요.
+A lemon is yellow.|🍋|레몬은 노래요.
+A grape is purple.|🍇|포도는 보라색이에요.
+A kiwi is green.|🥝|키위는 초록색이에요.
+Fruit is yummy!|😋|과일은 맛있어요!
+? What color is a lemon? | 레몬은 무슨 색? | 🟡 yellow | 🟣 purple | 🔴 red
+? Which fruit is green? | 초록색 과일은? | 🥝 kiwi | 🍌 banana | 🍇 grape
+
+# l1-18|1|밤 · 잠자리|Good Night|🌙
+Good night, sun.|🌇|잘 자, 해님.
+Good night, bird.|🐦|잘 자, 새야.
+Good night, toys.|🧸|잘 자, 장난감들.
+Good night, Mom.|👩|안녕히 주무세요, 엄마.
+Good night, me!|😴|잘 자, 나!
+? When do we say good night? | 언제 잘 자라고 말하나요? | 🌙 at night | ☀️ in the morning | 🍽️ at lunch
+? Who do we say good night to first? | 처음에 인사한 것은? | 🌇 the sun | 🧸 the toys | 👩 Mom
+
+# l1-19|1|옷 · 일상|Put It On|👕
+Put on your shirt.|👕|셔츠를 입어요.
+Put on your pants.|👖|바지를 입어요.
+Put on your socks.|🧦|양말을 신어요.
+Put on your hat.|🧢|모자를 써요.
+Let's go out!|🚪|밖에 나가요!
+? What goes on your feet? | 발에 신는 것은? | 🧦 socks | 🧢 hat | 👕 shirt
+? What goes on your head? | 머리에 쓰는 것은? | 🧢 hat | 👖 pants | 🧦 socks
+
+# l1-20|1|공원 · 놀이|At the Park|🛝
+I go up.|⬆️|나는 올라가요.
+I go down.|🛝|나는 내려와요.
+I swing high.|🌳|나는 그네를 높이 타요.
+I run fast.|🏃|나는 빨리 달려요.
+The park is fun!|🎉|공원은 재미있어요!
+? Where is the child? | 아이는 어디 있나요? | 🛝 at the park | 🏫 at school | 🛁 in the bath
+? How does the child run? | 아이는 어떻게 달리나요? | 💨 fast | 🐌 slow | 😴 sleepy

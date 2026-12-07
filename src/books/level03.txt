@@ -1,0 +1,161 @@
+# l3-5|3|동물 · 모험|Where Is My Mom?|🐥
+A little chick wakes up.|🐥|아기 병아리가 깨어나요.
+Where is my mom?|❓|우리 엄마 어디 있지?
+Is this my mom? No, it is a cat.|🐱|이게 우리 엄마예요? 아니요, 고양이예요.
+Is this my mom? No, it is a dog.|🐶|이게 우리 엄마예요? 아니요, 강아지예요.
+Is this my mom? Yes, it is!|🐔|이게 우리 엄마예요? 네, 맞아요!
+The chick is happy now.|💛|병아리는 이제 행복해요.
+? Who is the chick's mom? | 병아리의 엄마는? | 🐔 a hen | 🐱 a cat | 🐶 a dog
+? How does the chick feel at the end? | 마지막에 병아리 기분은? | 💛 happy | 😢 sad | 😠 angry
+
+# l3-6|3|음식 · 지식책|Where Does Milk Come From?|🥛
+I like milk.|🥛|나는 우유를 좋아해요.
+Milk comes from cows.|🐮|우유는 소에게서 나와요.
+Eggs come from hens.|🥚|달걀은 암탉에게서 나와요.
+Apples come from trees.|🍎|사과는 나무에서 나요.
+Honey comes from bees.|🍯|꿀은 벌에게서 나와요.
+Thank you, farm!|🧑‍🌾|고마워요, 농장!
+? Where does milk come from? | 우유는 어디에서 나오나요? | 🐮 cows | 🐝 bees | 🌳 trees
+? What do bees make? | 벌이 만드는 것은? | 🍯 honey | 🥛 milk | 🥚 eggs
+? Where do apples come from? | 사과는 어디에서 나요? | 🌳 trees | 🐔 hens | 🐮 cows
+
+# l3-7|3|탈것 · 일상|The Yellow School Bus|🚌
+The school bus is yellow.|🚌|스쿨버스는 노란색이에요.
+It stops at my house.|🏠|우리 집 앞에 서요.
+I get on the bus.|🧒|나는 버스에 타요.
+I sit with my friend.|👫|친구랑 같이 앉아요.
+The bus goes to school.|🏫|버스가 학교에 가요.
+Bye, bus! See you later!|👋|안녕, 버스! 이따 만나!
+? What color is the bus? | 버스는 무슨 색? | 🟡 yellow | 🔴 red | 🟢 green
+? Where does the bus go? | 버스는 어디에 가나요? | 🏫 school | 🏥 hospital | 🏖️ beach
+
+# l3-8|3|명작 동화|The Little Red Hen|🐔
+The little red hen finds some seeds.|🌾|꼬마 빨간 암탉이 씨앗을 찾아요.
+Who will help me plant? Not I, says the cat.|🐱|누가 심는 걸 도와줄래? 나는 싫어, 고양이가 말해요.
+Who will help me cut? Not I, says the dog.|🐶|누가 베는 걸 도와줄래? 나는 싫어, 강아지가 말해요.
+So the hen makes the bread.|🍞|그래서 암탉이 빵을 만들어요.
+Who will eat the bread? I will! I will!|🙋|누가 빵을 먹을래? 나! 나!
+No, says the hen. I will eat it.|🐔|안 돼, 암탉이 말해요. 내가 먹을 거야.
+? Who makes the bread? | 빵을 만든 것은? | 🐔 the hen | 🐱 the cat | 🐶 the dog
+? Does the cat help? | 고양이가 도와주나요? | ❌ No | ⭕ Yes
+? Who eats the bread? | 빵을 먹은 것은? | 🐔 the hen | 🐶 the dog | 🐱 the cat
+
+# l3-9|3|몸 · 지식책|My Five Senses|👂
+I see with my eyes.|👀|눈으로 봐요.
+I hear with my ears.|👂|귀로 들어요.
+I smell with my nose.|👃|코로 냄새를 맡아요.
+I taste with my tongue.|👅|혀로 맛을 봐요.
+I touch with my hands.|✋|손으로 만져요.
+My body is great!|🌟|내 몸은 정말 멋져요!
+? What do we hear with? | 무엇으로 듣나요? | 👂 ears | 👀 eyes | ✋ hands
+? What do we smell with? | 무엇으로 냄새를 맡나요? | 👃 nose | 👅 tongue | 👂 ears
+
+# l3-10|3|웃긴 이야기|The Silly Dog|🐶
+My dog is very silly.|🐶|우리 강아지는 정말 엉뚱해요.
+He wears my hat.|🧢|내 모자를 써요.
+He eats my socks.|🧦|내 양말을 먹어요.
+He sleeps in the bathtub.|🛁|욕조에서 자요.
+He chases his tail all day.|🌀|하루 종일 자기 꼬리를 쫓아요.
+But I love my silly dog!|💕|그래도 나는 엉뚱한 우리 강아지가 좋아요!
+? Where does the dog sleep? | 강아지는 어디서 자나요? | 🛁 the bathtub | 🛏️ a bed | 🚗 a car
+? What does the dog chase? | 강아지가 쫓는 것은? | 🌀 his tail | 🐱 a cat | ⚽ a ball
+
+# l3-11|3|날씨 · 일상|Windy Day|🌬️
+It is a windy day.|🌬️|바람 부는 날이에요.
+The wind blows my hat.|🎩|바람이 내 모자를 날려요.
+The wind blows the leaves.|🍂|바람이 나뭇잎을 날려요.
+The wind blows my kite up high.|🪁|바람이 내 연을 높이 날려요.
+I run with my kite.|🏃|나는 연을 들고 달려요.
+I love windy days!|😄|나는 바람 부는 날이 좋아요!
+? What blows the hat? | 모자를 날린 것은? | 🌬️ the wind | 🐶 a dog | 🌧️ the rain
+? What goes up high? | 높이 올라간 것은? | 🪁 a kite | 🚗 a car | 🐢 a turtle
+
+# l3-12|3|가족 · 요리|Making Cookies|🍪
+Mom and I make cookies.|👩|엄마랑 나는 쿠키를 만들어요.
+We put in flour and sugar.|🥣|밀가루와 설탕을 넣어요.
+We put in two eggs.|🥚|달걀 두 개를 넣어요.
+We mix and mix.|🥄|섞고 또 섞어요.
+The cookies go in the oven.|🔥|쿠키가 오븐에 들어가요.
+Yum! The cookies are ready!|🍪|냠! 쿠키가 다 됐어요!
+? How many eggs? | 달걀은 몇 개? | 2️⃣ two | 1️⃣ one | 🔟 ten
+? Where do the cookies go? | 쿠키는 어디에 들어가나요? | 🔥 the oven | 🧊 the fridge | 🛁 the bath
+
+# l3-13|3|공룡 · 지식책|Dinosaurs|🦖
+Dinosaurs lived long ago.|🦕|공룡은 아주 오래전에 살았어요.
+Some dinosaurs were very big.|🦖|어떤 공룡은 아주 컸어요.
+Some dinosaurs were small.|🦎|어떤 공룡은 작았어요.
+Some ate plants.|🌿|어떤 공룡은 풀을 먹었어요.
+Some ate meat.|🍖|어떤 공룡은 고기를 먹었어요.
+I want to see a dinosaur!|👀|나는 공룡을 보고 싶어요!
+? When did dinosaurs live? | 공룡은 언제 살았나요? | ⏳ long ago | 📅 today | 🌅 tomorrow
+? Did some dinosaurs eat plants? | 풀을 먹은 공룡도 있었나요? | ⭕ Yes | ❌ No
+
+# l3-14|3|친구 · 감정|Sharing|🤝
+Ben has a red ball.|⚽|벤은 빨간 공이 있어요.
+Amy has no ball.|😟|에이미는 공이 없어요.
+Amy looks sad.|😢|에이미가 슬퍼 보여요.
+Ben says, let's play together!|🤝|벤이 말해요. 같이 놀자!
+They kick the ball back and forth.|🔁|둘이 공을 주고받아요.
+Sharing is fun!|😄|나누면 즐거워요!
+? Who has a ball? | 공이 있는 아이는? | 👦 Ben | 👧 Amy | 🐶 the dog
+? How does Amy feel at first? | 처음에 에이미 기분은? | 😢 sad | 😄 happy | 😴 sleepy
+
+# l3-15|3|바다 · 모험|The Little Boat|⛵
+A little boat goes out to sea.|⛵|작은 배가 바다로 나가요.
+It sees a big whale.|🐋|커다란 고래를 봐요.
+It sees jumping dolphins.|🐬|뛰어오르는 돌고래를 봐요.
+Oh no! A big storm comes.|⛈️|이런! 큰 폭풍이 와요.
+The boat goes home fast.|🏠|배가 빨리 집으로 가요.
+Home is safe and warm.|😊|집은 안전하고 따뜻해요.
+? What jumps in the sea? | 바다에서 뛰어오르는 것은? | 🐬 dolphins | 🐄 cows | 🐔 hens
+? Why does the boat go home? | 배가 집에 간 이유는? | ⛈️ a storm comes | 🍕 it is hungry | 😴 it is sleepy
+
+# l3-16|3|시간 · 일상|What Time Is It?|⏰
+It is seven. Time to get up.|⏰|일곱 시예요. 일어날 시간이에요.
+It is eight. Time for school.|🏫|여덟 시예요. 학교 갈 시간이에요.
+It is twelve. Time for lunch.|🍱|열두 시예요. 점심 시간이에요.
+It is six. Time for dinner.|🍽️|여섯 시예요. 저녁 시간이에요.
+It is eight. Time for bed.|🛏️|여덟 시예요. 잘 시간이에요.
+Good night!|🌙|잘 자요!
+? What time is lunch? | 점심은 몇 시? | 🕛 twelve | 🕖 seven | 🕕 six
+? What do we do at seven? | 일곱 시에 하는 일은? | ⏰ get up | 🛏️ go to bed | 🍽️ eat dinner
+
+# l3-17|3|색깔 · 미술|Mixing Colors|🎨
+I have red paint.|🔴|빨간 물감이 있어요.
+I have yellow paint.|🟡|노란 물감이 있어요.
+Red and yellow make orange!|🟠|빨강과 노랑을 섞으면 주황!
+Blue and yellow make green!|🟢|파랑과 노랑을 섞으면 초록!
+Red and blue make purple!|🟣|빨강과 파랑을 섞으면 보라!
+I love to paint!|🎨|나는 그림 그리기가 좋아요!
+? Red and yellow make what? | 빨강과 노랑을 섞으면? | 🟠 orange | 🟢 green | 🟣 purple
+? Blue and yellow make what? | 파랑과 노랑을 섞으면? | 🟢 green | 🟠 orange | 🔴 red
+
+# l3-18|3|동물 · 웃긴 이야기|Monkey Wants a Banana|🐒
+Monkey wants a banana.|🐒|원숭이가 바나나를 먹고 싶어요.
+The banana is up high.|🍌|바나나가 높은 곳에 있어요.
+He jumps. He can't get it.|⬆️|점프해요. 못 잡아요.
+He climbs. He can't get it.|🌴|올라가요. 못 잡아요.
+Giraffe helps him.|🦒|기린이 도와줘요.
+Thank you! Let's share!|🤝|고마워! 같이 나눠 먹자!
+? Who helps Monkey? | 원숭이를 도와준 동물은? | 🦒 Giraffe | 🐘 Elephant | 🦁 Lion
+? What does Monkey want? | 원숭이가 원하는 것은? | 🍌 a banana | 🍎 an apple | 🥕 a carrot
+
+# l3-19|3|지식책 · 집|Animal Homes|🏠
+A bird lives in a nest.|🪺|새는 둥지에 살아요.
+A bee lives in a hive.|🐝|벌은 벌집에 살아요.
+A fish lives in the water.|🐟|물고기는 물속에 살아요.
+A rabbit lives in a hole.|🐇|토끼는 굴에 살아요.
+A dog lives in a doghouse.|🐶|강아지는 개집에 살아요.
+I live in a house!|🏠|나는 집에 살아요!
+? Where does a bird live? | 새는 어디에 살아요? | 🪺 a nest | 🕳️ a hole | 💧 water
+? Who lives in a hive? | 벌집에 사는 것은? | 🐝 a bee | 🐇 a rabbit | 🐟 a fish
+
+# l3-20|3|명절 · 가족|Grandma's House|👵
+We go to Grandma's house.|🚗|할머니 댁에 가요.
+Grandma gives me a big hug.|🤗|할머니가 꼭 안아 주세요.
+We eat rice cakes.|🍡|떡을 먹어요.
+Grandpa tells funny stories.|👴|할아버지가 재미있는 이야기를 해 주세요.
+I sleep on a soft blanket.|🛌|푹신한 이불에서 자요.
+I love Grandma's house!|💖|나는 할머니 댁이 좋아요!
+? What do they eat? | 무엇을 먹나요? | 🍡 rice cakes | 🍔 burgers | 🌮 tacos
+? Who tells stories? | 이야기를 해 준 사람은? | 👴 Grandpa | 👵 Grandma | 🐶 the dog

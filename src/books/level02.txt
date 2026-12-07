@@ -1,0 +1,143 @@
+# l2-5|2|동물 · 반복|The Big Red Hen|🐔
+The hen has an egg.|🥚|암탉에게 알이 있어요.
+The egg is big.|🫢|알이 커요.
+The egg can rock.|🫨|알이 흔들흔들해요.
+Crack! Crack! Crack!|💥|톡! 톡! 톡!
+Peep! A baby chick!|🐣|삐약! 아기 병아리예요!
+? What is in the egg? | 알 안에 있던 것은? | 🐣 a chick | 🐶 a puppy | 🐟 a fish
+? What sound does the egg make? | 알에서 나는 소리는? | 💥 Crack | 🐮 Moo | 🚗 Beep
+
+# l2-6|2|가족 · 일상|Bath Time|🛁
+It is bath time.|🛁|목욕 시간이에요.
+I have a yellow duck.|🦆|노란 오리가 있어요.
+I make big bubbles.|🫧|커다란 거품을 만들어요.
+I wash my hair.|🧴|머리를 감아요.
+Now I am clean!|✨|이제 깨끗해요!
+? What toy is in the bath? | 욕조에 있는 장난감은? | 🦆 a duck | 🚗 a car | 🧸 a bear
+? What does the child make? | 아이가 만든 것은? | 🫧 bubbles | 🍰 a cake | 🏰 a castle
+
+# l2-7|2|탈것 · 지식책|Things That Fly|✈️
+A bird can fly.|🐦|새는 날 수 있어요.
+A bee can fly.|🐝|벌은 날 수 있어요.
+A plane can fly.|✈️|비행기는 날 수 있어요.
+A kite can fly.|🪁|연은 날 수 있어요.
+Can a pig fly? No!|🐷|돼지도 날 수 있나요? 아니요!
+? Can a pig fly? | 돼지는 날 수 있나요? | ❌ No | ⭕ Yes
+? Which one can fly? | 날 수 있는 것은? | ✈️ plane | 🚗 car | 🐢 turtle
+
+# l2-8|2|숨바꼭질 · 놀이|Peekaboo!|🙈
+Where is Mom? Peekaboo!|👩|엄마 어디 있지? 까꿍!
+Where is Dad? Peekaboo!|👨|아빠 어디 있지? 까꿍!
+Where is Puppy? Peekaboo!|🐶|강아지 어디 있지? 까꿍!
+Where is Baby? Peekaboo!|👶|아기 어디 있지? 까꿍!
+Here I am! Peekaboo!|🙈|나 여기 있어! 까꿍!
+? What do we say? | 뭐라고 말하나요? | 🙈 Peekaboo | 👋 Goodbye | 🙏 Sorry
+? Which animal is in the story? | 이야기에 나온 동물은? | 🐶 puppy | 🐱 kitty | 🐰 bunny
+
+# l2-9|2|음식 · 웃긴 이야기|Pizza for Me|🍕
+I want pizza.|🍕|피자 먹고 싶어요.
+I put on cheese.|🧀|치즈를 올려요.
+I put on tomato.|🍅|토마토를 올려요.
+I put on candy?|🍬|사탕을 올릴까?
+No! No candy on pizza!|🙅|안 돼! 피자에 사탕은 안 돼!
+? What goes on pizza? | 피자에 올리는 것은? | 🧀 cheese | 🧦 socks | 🪨 rocks
+? Is candy good on pizza? | 피자에 사탕은 좋을까요? | ❌ No | ⭕ Yes
+
+# l2-10|2|직업 · 지식책|Who Helps Us?|🧑‍🚒
+A doctor helps us.|🧑‍⚕️|의사 선생님이 도와줘요.
+A firefighter helps us.|🧑‍🚒|소방관이 도와줘요.
+A police officer helps us.|👮|경찰관이 도와줘요.
+A teacher helps us.|🧑‍🏫|선생님이 도와줘요.
+I can help too!|🙋|나도 도울 수 있어요!
+? Who stops fires? | 불을 끄는 사람은? | 🧑‍🚒 firefighter | 🧑‍🏫 teacher | 🧑‍🍳 cook
+? Who helps when we are sick? | 아플 때 도와주는 사람은? | 🧑‍⚕️ doctor | 👮 police officer | 🧑‍🌾 farmer
+
+# l2-11|2|자연 · 패턴책|Up in the Tree|🌳
+A bird is in the tree.|🐦|새가 나무에 있어요.
+A squirrel is in the tree.|🐿️|다람쥐가 나무에 있어요.
+An owl is in the tree.|🦉|부엉이가 나무에 있어요.
+A cat is in the tree!|🐱|고양이가 나무에 있어요!
+Come down, cat!|🙋|내려와, 고양아!
+? Who is in the tree last? | 마지막에 나무에 있는 것은? | 🐱 a cat | 🐶 a dog | 🐟 a fish
+? Which animal is an owl? | 부엉이는 어느 것? | 🦉 owl | 🐦 bird | 🐿️ squirrel
+
+# l2-12|2|감정 · 일상|I Can Do It|💪
+I can put on my shoes.|👟|나는 신발을 신을 수 있어요.
+I can eat by myself.|🥄|나는 혼자 먹을 수 있어요.
+I can brush my teeth.|🪥|나는 이를 닦을 수 있어요.
+I can say thank you.|🙏|나는 고맙다고 말할 수 있어요.
+I am big now!|💪|나는 이제 컸어요!
+? What can the child brush? | 아이가 닦을 수 있는 것은? | 🦷 teeth | 🐶 the dog | 🚗 the car
+? How does the child feel? | 아이의 기분은? | 💪 proud | 😢 sad | 😠 angry
+
+# l2-13|2|모양 · 놀이책|Circles|⚪
+The ball is a circle.|⚽|공은 동그라미예요.
+The clock is a circle.|🕐|시계는 동그라미예요.
+The cookie is a circle.|🍪|쿠키는 동그라미예요.
+The moon is a circle too.|🌕|달도 동그라미예요.
+I can draw a circle!|✏️|나는 동그라미를 그릴 수 있어요!
+? What shape is in the story? | 이야기에 나온 모양은? | ⚪ circle | 🔺 triangle | ⭐ star
+? Which one is round? | 둥근 것은? | 🍪 cookie | 📏 ruler | 📗 book
+
+# l2-14|2|동물 · 지식책|Baby Animals|🐣
+A baby cat is a kitten.|🐱|아기 고양이는 키튼이에요.
+A baby dog is a puppy.|🐶|아기 강아지는 퍼피예요.
+A baby cow is a calf.|🐮|아기 소는 카프예요.
+A baby duck is a duckling.|🦆|아기 오리는 덕클링이에요.
+A baby person is a baby!|👶|아기 사람은 베이비예요!
+? What is a baby dog? | 아기 강아지는? | 🐶 puppy | 🐱 kitten | 🐮 calf
+? What is a baby cat? | 아기 고양이는? | 🐱 kitten | 🦆 duckling | 🐶 puppy
+
+# l2-15|2|계절 · 놀이|Snow Day|⛄
+Look! It is snowing.|🌨️|봐! 눈이 와요.
+I put on my mittens.|🧤|벙어리장갑을 껴요.
+I make a snowball.|⚪|눈뭉치를 만들어요.
+I make a snowman.|⛄|눈사람을 만들어요.
+Brr! I want hot cocoa.|☕|으으! 따뜻한 코코아 마시고 싶어요.
+? What does the child make? | 아이가 만든 것은? | ⛄ a snowman | 🏖️ a sandcastle | 🍰 a cake
+? What does the child want to drink? | 마시고 싶은 것은? | ☕ hot cocoa | 🧃 juice | 💧 cold water
+
+# l2-16|2|친구 · 일상|My Friend Sam|👫
+This is my friend Sam.|🧒|내 친구 샘이에요.
+Sam and I play ball.|⚽|샘과 나는 공놀이를 해요.
+Sam and I eat snacks.|🍪|샘과 나는 간식을 먹어요.
+Sam and I read books.|📚|샘과 나는 책을 읽어요.
+Sam is my best friend!|💛|샘은 내 제일 친한 친구예요!
+? What is the friend's name? | 친구 이름은? | 🧒 Sam | 👧 Mia | 👦 Tom
+? What do they eat? | 무엇을 먹나요? | 🍪 snacks | 🍕 pizza | 🍦 ice cream
+
+# l2-17|2|크기 · 웃긴 이야기|Too Big!|🐘
+My hat is too big.|🎩|모자가 너무 커요.
+My shoes are too big.|👞|신발이 너무 커요.
+My shirt is too big.|👔|셔츠가 너무 커요.
+Oh! These are Dad's clothes!|👨|어머! 이건 아빠 옷이에요!
+Silly me!|😜|나 참 웃기다!
+? Whose clothes are they? | 누구의 옷인가요? | 👨 Dad's | 👶 Baby's | 🐶 the dog's
+? Are the clothes too small? | 옷이 너무 작은가요? | ❌ No | ⭕ Yes
+
+# l2-18|2|정원 · 곤충|Butterfly|🦋
+I see a caterpillar.|🐛|애벌레가 보여요.
+It eats a green leaf.|🍃|초록 잎을 먹어요.
+It sleeps and sleeps.|💤|자고 또 자요.
+Then it wakes up.|🌅|그러다 깨어나요.
+Now it is a butterfly!|🦋|이제 나비가 됐어요!
+? What does the caterpillar eat? | 애벌레가 먹는 것은? | 🍃 a leaf | 🍕 pizza | 🍎 an apple
+? What does it become? | 무엇이 되었나요? | 🦋 a butterfly | 🐝 a bee | 🐦 a bird
+
+# l2-19|2|소리 · 놀이책|Loud and Quiet|🔊
+A drum is loud.|🥁|북은 소리가 커요.
+A lion is loud.|🦁|사자는 소리가 커요.
+A mouse is quiet.|🐭|생쥐는 조용해요.
+A sleeping baby is quiet.|👶|자는 아기는 조용해요.
+Shh! Be quiet, please.|🤫|쉿! 조용히 해 주세요.
+? Which one is quiet? | 조용한 것은? | 🐭 mouse | 🥁 drum | 🦁 lion
+? Which one is loud? | 소리가 큰 것은? | 🦁 lion | 👶 sleeping baby | 🐭 mouse
+
+# l2-20|2|생일 · 일상|Happy Birthday!|🎂
+Today is my birthday.|🎉|오늘은 내 생일이에요.
+I am five!|🖐️|나는 다섯 살이에요!
+Here is a cake.|🎂|케이크가 있어요.
+Here is a present.|🎁|선물이 있어요.
+Make a wish!|🕯️|소원을 빌어요!
+? How old is the child? | 아이는 몇 살? | 5️⃣ five | 2️⃣ two | 9️⃣ nine
+? What do we do with the candles? | 촛불 앞에서 하는 것은? | 🕯️ make a wish | 🛁 take a bath | 😴 sleep
