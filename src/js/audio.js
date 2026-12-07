@@ -48,10 +48,12 @@
     // 단계별 말하기 속도 (음 높이는 그대로, 빠르기만 바꿈). 미리 만든 음성은 이미 8% 느리게 녹음돼 있어요.
     SPEEDS: [0.7, 0.73, 0.76, 0.79, 0.82, 0.85, 0.88, 0.91, 0.94, 0.97],
     userMul: 1,
+    fixedRate: 0,
     setLevel(level) {
       const i = Math.max(1, Math.min(this.SPEEDS.length, level || 1)) - 1;
       this.level = i + 1;
-      this.rate = Math.round(this.SPEEDS[i] * (this.userMul || 1) * 100) / 100;
+      // 부모님이 '직접 정하기'로 고정했으면 그 속도, 아니면 단계에 맞게
+      this.rate = this.fixedRate ? this.fixedRate : Math.round(this.SPEEDS[i] * (this.userMul || 1) * 100) / 100;
       return this.rate;
     },
     /** 입모양용 소리 크기 기록 (20ms 간격) */

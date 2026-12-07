@@ -487,7 +487,12 @@
     $('#settings').innerHTML = `
       <div class="p-card"><h3>⚙️ 수업 설정</h3>
         <div class="p-row"><span>현재 단계</span><select id="s-level">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option value="${n}" ${n === d.level ? 'selected' : ''}>${lvName(n)} ${LEVELS[n - 1].name}</option>`).join('')}</select></div>
-        <div class="p-row"><span>🐢 선생님 말하기 속도<small>단계가 올라갈수록 조금씩 빨라져요 · 지금 Level ${d.level}: ${Math.round(Voice.setLevel(d.level) * 100)}%</small></span><select id="s-speed">${[[0.85, '아주 천천히'], [0.92, '더 천천히'], [1, '단계에 맞게 (추천)'], [1.1, '조금 빠르게']].map(([v, t]) => `<option value="${v}" ${(+s.speechMul || 1) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="p-row speed-row"><span>🐢 원어민 선생님 말 속도<small>원어민 보통 속도를 100%로 봤을 때 · 지금 <b id="spd-now">${Math.round(Voice.setLevel(d.level) * 92)}%</b></small></span>
+          <div class="seg" id="s-spmode"><button data-v="auto" class="${s.speechMode !== 'fixed' ? 'on' : ''}">단계에 맞게 자동</button><button data-v="fixed" class="${s.speechMode === 'fixed' ? 'on' : ''}">부모님이 직접 정하기</button></div></div>
+        ${s.speechMode === 'fixed'
+          ? `<div class="p-row speed-fixed"><input type="range" id="s-spfix" min="50" max="115" step="5" value="${Math.round((+s.speechFixed || 0.8) * 92 / 5) * 5}"><b id="s-spval">${Math.round((+s.speechFixed || 0.8) * 92 / 5) * 5}%</b><button class="btn-soft" id="s-sptest">🔊 들어 보기</button>
+             <small class="sp-help">50% 아주 천천히 · 70% 천천히 · 85% 조금 천천히 · 100% 원어민 보통 · 115% 조금 빠르게<br>모든 단계와 모든 활동(수업·원서·단어·프리토킹 음성)에 똑같이 적용돼요</small></div>`
+          : `<div class="p-row speed-fixed"><span><small>단계가 올라갈수록 조금씩 빨라져요 (Level 1: ${Math.round(0.7 * (+s.speechMul || 1) * 92)}% → Level 10: ${Math.round(0.97 * (+s.speechMul || 1) * 92)}%)</small></span><select id="s-speed">${[[0.85, '전체적으로 아주 천천히'], [0.92, '전체적으로 더 천천히'], [1, '기본 (추천)'], [1.1, '전체적으로 조금 빠르게']].map(([v, t]) => `<option value="${v}" ${(+s.speechMul || 1) === v ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="btn-soft" id="s-sptest">🔊 들어 보기</button></div>`}
         <div class="p-row"><span>선생님</span><select id="s-teacher">${Object.entries(window.HFTeacher.LOOKS).map(([k, L]) => `<option value="${k}" ${s.teacher === k ? 'selected' : ''}>${L.name} · ${L.from}</option>`).join('')}</select></div>
         <div class="p-row"><span>🎤 따라 말하기 확인 방식<small>정확하게: AI가 무슨 말을 했는지 듣고 맞았는지 확인해요<br>빠르게: 기다림 없이 넘어가지만, 문장 길이만 보고 단어는 확인하지 못해요${SP.AI.cfg && SP.AI.cfg.sttWho === 'gemini' ? '<br><b style="color:#e8590c">💡 지금은 Gemini로 들어서 1~3초 걸려요. 무료 Groq 키를 넣으면 0.5초 안에 확인해요.</b>' : ''}</small></span><select id="s-check">${[['auto', '🎯 정확하게 (추천)'], ['fast', '⚡ 빠르게 (단어 확인 안 함)']].map(([v, t]) => `<option value="${v}" ${((s.sttCheck === 'ai' ? 'auto' : s.sttCheck) || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="p-row"><span>🔠 글씨 크기<small>자막·책·문제·버튼 글씨</small></span><select id="s-font">${[['normal', '보통'], ['big', '크게 (추천)'], ['xl', '아주 크게']].map(([v, t]) => `<option value="${v}" ${(s.fontSize || 'big') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -511,7 +516,14 @@
     $('#s-font').onchange = (e) => { s.fontSize = e.target.value; S.save(); APP.applySettings(); };
     $('#s-check').onchange = (e) => { s.sttCheck = e.target.value; s.sttCheckSet = true; S.save(); renders.settings(); };
     $('#s-limit').onchange = (e) => { s.limit = +e.target.value; S.save(); };
-    $('#s-speed').onchange = (e) => { s.speechMul = +e.target.value; S.save(); APP.applySettings(); renders.settings(); Voice.speak(HF.PHRASES.hello[1]); };
+    const spTest = () => { Voice.stop(); APP.applySettings(); Voice.speak('Hello! I like apples. Do you like apples too?'); };
+    $$('#s-spmode button').forEach((b) => (b.onclick = () => { SFX.click(); s.speechMode = b.dataset.v; if (s.speechMode === 'fixed' && !s.speechFixed) s.speechFixed = Math.round(Voice.setLevel(d.level) * 100) / 100; S.save(); APP.applySettings(); renders.settings(); }));
+    if ($('#s-speed')) $('#s-speed').onchange = (e) => { s.speechMul = +e.target.value; S.save(); APP.applySettings(); renders.settings(); spTest(); };
+    if ($('#s-spfix')) {
+      $('#s-spfix').oninput = (e) => { const v = +e.target.value; $('#s-spval').textContent = v + '%'; $('#spd-now').textContent = v + '%'; };
+      $('#s-spfix').onchange = (e) => { s.speechFixed = Math.round((+e.target.value / 92) * 100) / 100; S.save(); spTest(); };
+    }
+    $('#s-sptest').onclick = spTest;
     $('#s-level').onchange = (e) => { d.level = +e.target.value; S.save(); APP.applySettings(); renders.settings(); };
     $('#s-placement').onclick = () => APP.startPlacement();
   };

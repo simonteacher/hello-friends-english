@@ -46,7 +46,7 @@
     const fs = d.settings.fontSize || 'big';
     document.body.classList.remove('fs-normal', 'fs-big', 'fs-xl'); document.body.classList.add('fs-' + fs);
     HF._tName = LOOKS[d.settings.teacher].name;   // 화면·대사에 나오는 이름
-    Voice.userMul = +d.settings.speechMul || 1;
+    Voice.userMul = +d.settings.speechMul || 1; Voice.fixedRate = d.settings.speechMode === 'fixed' ? (+d.settings.speechFixed || 0.8) : 0;
     Voice.setLevel(d.level);
     SFX.enabled = d.settings.sfx;
     document.body.classList.toggle('no-ko', !d.settings.koSub);
@@ -300,7 +300,7 @@
     session = Object.assign({ coins: 0 }, o);
     go('class');
     const d = D();
-    Voice.userMul = +d.settings.speechMul || 1;
+    Voice.userMul = +d.settings.speechMul || 1; Voice.fixedRate = d.settings.speechMode === 'fixed' ? (+d.settings.speechFixed || 0.8) : 0;
     Voice.setLevel(o.level || d.level); // 단계에 맞는 말하기 속도
     const look = LOOKS[d.settings.teacher || 'emma'];
     if (!classTeacher) classTeacher = new Teacher($('#class-teacher'), d.settings.teacher); else classTeacher.setKey(d.settings.teacher);
