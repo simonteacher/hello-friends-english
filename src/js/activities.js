@@ -233,6 +233,84 @@
   };
 
   const emoSize = (e) => { const n = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(e)].length : [...e].length; return n >= 3 ? 'multi' : n === 2 ? 'two' : ''; };
+  // ---------------- ⚡ 스피드 모드: 번개 카드 → 번개 퀴즈 ----------------
+  // 카드가 나오면 아이가 먼저 읽고 → 선생님이 읽어 주고 → 바로 다음 카드
+  const SPEED_GAP = { slow: 2600, mid: 1700, fast: 1000 };
+  A.speed = async (C, st) => {
+    const cards = st.cards, sight = st.kind === 'sight';
+    let pace = C.opts.speedPace || 'mid', paused = false, skip = false;
+    const sayW = (c) => Voice.speak(c.say || HF.cap(c.w) + '!', { onLevel: (v) => C.ui.teacher.setMouth(v) }).then(() => C.ui.teacher.setMouth(0)).catch(() => {});
+    const head = (i, title) => `<div class="spd-head"><b>${title}</b><div class="seg spd-pace">${[['slow', '🐢'], ['mid', '🐇'], ['fast', '⚡']].map(([k, e]) => `<button data-k="${k}" class="${pace === k ? 'on' : ''}">${e}</button>`).join('')}</div><span class="spd-n">${i} / ${cards.length}</span></div>
+      <div class="spd-bar"><i style="width:${(i / cards.length) * 100}%"></i></div>`;
+    const wirePace = () => C.ui.board.querySelectorAll('.spd-pace button').forEach((b) => (b.onclick = () => {
+      pace = b.dataset.k; SFX.click(); C.ui.board.querySelectorAll('.spd-pace button').forEach((x) => x.classList.toggle('on', x === b));
+      const d = window.HFStore && window.HFStore.data(); if (d) { d.settings.speedPace = pace; window.HFStore.save(); }
+    }));
+    await C.say(HF.PHRASES.speedStart[0], { ko: '번개처럼 빠르게! 카드가 나오면 먼저 읽어 봐요!', anim: 'cheer' });
+    // 1단계: 번개 카드
+    for (let i = 0; i < cards.length; i++) {
+      C.check();
+      const c = cards[i];
+      C.setBoard(`${head(i + 1, '⚡ 번개 카드')}
+        <button class="spd-card pop-in ${sight ? 'sight' : ''}">${!sight && c.e ? `<span class="spd-e">${c.e}</span>` : ''}<span class="spd-w ${c.w.length > 7 ? 'long' : ''}">${esc(c.w)}</span><small class="spd-ko">${esc(c.ko || '')}</small></button>
+        <div class="spd-ctl"><button class="btn-soft spd-pause">⏸ 멈춤</button><button class="btn-soft spd-next">다음 ⏭</button></div>`);
+      wirePace();
+      C.ui.caption('👀 ' + c.w, '');
+      const card = C.ui.board.querySelector('.spd-card');
+      card.onclick = () => { card.classList.add('flip'); sayW(c); };
+      C.ui.board.querySelector('.spd-next').onclick = () => { skip = true; };
+      const pBtn = C.ui.board.querySelector('.spd-pause');
+      pBtn.onclick = () => { paused = !paused; pBtn.textContent = paused ? '▶ 계속' : '⏸ 멈춤'; };
+      skip = false;
+      // 아이가 읽을 시간 (멈춤 중이면 기다려요)
+      const t0 = Date.now();
+      while (!skip && (paused || Date.now() - t0 < SPEED_GAP[pace])) { await C.wait(100); }
+      card.classList.add('flip');
+      await sayW(c);
+      C.hooks.seen && C.hooks.seen(c.w);
+      await C.wait(skip ? 100 : 350);
+    }
+    // 2단계: 번개 퀴즈 (시간 재기)
+    const qs = HF.shuffle(cards.slice()).slice(0, Math.min(8, cards.length));
+    await C.say(HF.PHRASES.speedQuiz[0], { ko: '번개 퀴즈! 빨리 맞혀 봐요!', anim: 'nod' });
+    let right = 0; const start = Date.now();
+    for (let i = 0; i < qs.length; i++) {
+      C.check();
+      const q = qs[i];
+      const others = HF.shuffle(cards.filter((x) => x.w !== q.w)).slice(0, 2);
+      const opts = HF.shuffle([q].concat(others));
+      C.setBoard(`${head(i + 1, '⚡ 번개 퀴즈').replace(`/ ${cards.length}`, `/ ${qs.length}`).replace(/width:[\d.]+%/, `width:${((i + 1) / qs.length) * 100}%`)}
+        <div class="spd-q">${sight ? '👂 들리는 단어를 눌러요!' : `<span class="spd-w">${esc(q.w)}</span> <small>그림을 골라요</small>`}</div>
+        <div class="spd-opts">${opts.map((o) => `<button class="spd-opt pop-in" data-w="${esc(o.w)}">${sight ? `<span class="spd-ow">${esc(o.w)}</span>` : `<span class="spd-oe">${o.e}</span>`}</button>`).join('')}</div>
+        <div class="spd-timer">⏱ <b>0.0</b>초</div>`);
+      wirePace();
+      const tm = C.ui.board.querySelector('.spd-timer b');
+      const tick = setInterval(() => { if (tm.isConnected) tm.textContent = ((Date.now() - start) / 1000).toFixed(1); }, 100);
+      if (sight) sayW(q); else C.ui.caption(q.w, '');
+      C.replayFn = () => sayW(q);
+      const ok = await new Promise((resolve, reject) => {
+        C.ui.board.querySelectorAll('.spd-opt').forEach((b) => (b.onclick = () => {
+          const good = b.dataset.w === q.w;
+          C.ui.board.querySelectorAll('.spd-opt').forEach((x) => { x.disabled = true; if (x.dataset.w === q.w) x.classList.add('good'); });
+          if (!good) b.classList.add('bad');
+          resolve(good);
+        }));
+        C._rejectWait = () => reject(ABORT);
+      });
+      clearInterval(tick);
+      if (ok) { right++; C.stats.right++; SFX.correct(); } else { C.stats.wrong++; SFX.wrong(); }
+      C.hooks.result(q.w, ok);
+      if (!sight && ok) sayW(q);
+      await C.wait(ok ? 450 : 1100);
+    }
+    const sec = Math.round((Date.now() - start) / 100) / 10;
+    C.stats.speed = { right, total: qs.length, sec };
+    C.setBoard(`<div class="spd-end pop-in"><div class="spd-big">⚡</div><b>${right} / ${qs.length} 정답</b><span>⏱ ${sec}초</span></div>`);
+    SFX.fanfare(); C.ui.teacher.pose('cheer', 1500); C.ui.buddy && C.ui.buddy.cheer();
+    await C.say(right === qs.length ? HF.PHRASES.speedPerfect[0] : rnd(HF.PHRASES.goodTry), { anim: 'cheer' });
+    await C.wait(400);
+  };
+
   // ---------------- 게임: 이야기 순서 맞추기 ----------------
   A.order = async (C, st) => {
     const items = st.items.map((x, i) => Object.assign({ i }, x));

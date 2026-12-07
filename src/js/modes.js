@@ -104,12 +104,14 @@
       box.innerHTML = `<div class="word-actions">
           <button class="big-btn mid" id="w-new"><span class="bb-ico">✨</span><b>새 단어 배우기 (${Math.min(8, nNew) || 8}개)</b></button>
           <button class="big-btn mid levels" id="w-all"><span class="bb-ico">🔀</span><b>섞어서 연습</b></button>
+          <button class="big-btn mid speed" id="w-speed"><span class="bb-ico">⚡</span><b>스피드 모드 (${Math.min(12, words.length)}개)${(d.speedBest || {})['words-' + listLevel] ? `<small class="spd-best">🏆 ${d.speedBest['words-' + listLevel].right}/${d.speedBest['words-' + listLevel].total} · ${d.speedBest['words-' + listLevel].sec}초</small>` : ''}</b></button>
           ${aiWords.length ? `<button class="big-btn mid alt" id="w-ai"><span class="bb-ico">🤖</span><b>대화에서 배운 단어 (${aiWords.length})</b></button>` : ''}
         </div>
         <div class="word-legend"><span class="wl new">처음</span><span class="wl learning">배우는 중</span><span class="wl known">익혔어요</span></div>
         <div class="word-grid">${words.map((w) => `<div class="wcard ${st(w)}"><span>${w.e}</span><b>${esc(w.w)}</b><small>${esc(w.ko)}</small></div>`).join('')}</div>`;
       $('#w-new').onclick = () => { const pick = words.filter((w) => st(w) === 'new').slice(0, 8); startWords(pick.length >= 3 ? pick : shuffle(words).slice(0, 8), listLevel); };
       $('#w-all').onclick = () => startWords(shuffle(words).slice(0, 8), listLevel);
+      $('#w-speed').onclick = () => { SFX.click(); startSpeed('words', listLevel, shuffle(words.slice()).slice(0, 12).map((w) => ({ w: w.w, e: w.e, ko: w.ko, say: w.say }))); };
       if ($('#w-ai')) $('#w-ai').onclick = () => startWords(shuffle(aiWords).slice(0, 8), listLevel);
     } else if (listKind === 'sight') {
       const L = HF.SIGHT[listLevel - 1];
@@ -119,13 +121,15 @@
       const nKnown = L.words.filter((x) => st(x) === 'known').length;
       box.innerHTML = `<div class="word-actions sight-actions">
           <button class="big-btn mid" id="sw-new"><span class="bb-ico">✨</span><b>${nNew ? `새 사이트워드 배우기 (${Math.min(4, nNew)}개)` : '다시 배우기 (4개)'}</b></button>
-          <button class="big-btn mid levels" id="sw-quiz"><span class="bb-ico">⚡</span><b>보자마자 읽기 (6개)</b></button>
+          <button class="big-btn mid levels" id="sw-quiz"><span class="bb-ico">👀</span><b>보자마자 읽기 (6개)</b></button>
+          <button class="big-btn mid speed" id="sw-speed"><span class="bb-ico">⚡</span><b>스피드 모드 (${L.words.length}개)${(d.speedBest || {})['sight-' + listLevel] ? `<small class="spd-best">🏆 ${d.speedBest['sight-' + listLevel].right}/${d.speedBest['sight-' + listLevel].total} · ${d.speedBest['sight-' + listLevel].sec}초</small>` : ''}</b></button>
         </div>
         <div class="word-legend"><span class="wl new">처음</span><span class="wl learning">배우는 중</span><span class="wl known">익혔어요</span><span class="sw-count">익힌 단어 ${nKnown} / ${L.words.length}</span></div>
         <div class="word-grid sight-grid">${L.words.map((x) => `<button class="wcard sw ${st(x)}" data-w="${esc(x.w)}"><b>${esc(x.w)}</b><small>${esc(x.ko)}</small></button>`).join('')}</div>
         <div class="li-note">👀 사이트워드는 그림으로 나타내기 어려운 자주 쓰는 단어(the, is, said…)예요. 소리 내서 풀어 읽기보다 <b>보자마자 읽는 것</b>이 목표예요. 단어를 누르면 선생님이 읽어 줘요.</div>`;
       $$('.sw', box).forEach((b) => (b.onclick = () => { const x = L.words.find((y) => y.w === b.dataset.w); Voice.speak(x.say).then(() => Voice.speak(x.s)); }));
       $('#sw-new').onclick = () => { SFX.click(); const fresh = L.words.filter((x) => st(x) === 'new'); startSight(L, (fresh.length ? fresh : shuffle(L.words.filter((x) => st(x) !== 'known').concat(L.words))).slice(0, 4), true); };
+      $('#sw-speed').onclick = () => { SFX.click(); L.words.forEach((x) => S.addWord(x.w, { w: x.w, ko: x.ko, e: '👀', say: x.say, src: 'sight' })); startSpeed('sight', listLevel, shuffle(L.words.slice()).map((x) => ({ w: x.w, ko: x.ko, say: x.say }))); };
       $('#sw-quiz').onclick = () => { SFX.click(); const seen = L.words.filter((x) => st(x) !== 'new'); startSight(L, shuffle(seen.length >= 3 ? seen : L.words).slice(0, 6), false); };
     } else if (listKind === 'song') {
       $('#list-title').textContent = '🎵 노래방';
@@ -241,6 +245,17 @@
     });
   }
   APP.startSight = (level, learn = true) => { const L = HF.SIGHT[level - 1]; startSight(L, L.words.slice(0, learn ? 4 : 6), learn); };
+
+  // ⚡ 스피드 모드
+  function startSpeed(kind, level, cards) {
+    const key = kind + '-' + level, best = (D().speedBest || {})[key];
+    APP.runSession({
+      kind: 'speed', ref: key, wordCount: cards.length, title: `⚡ ${kind === 'sight' ? '사이트워드' : '단어'} 스피드 · Level ${level}`, emoji: '⚡', noHello: true, back: 'list', level,
+      intro: best ? `Your best is ${best.right} in ${best.sec} seconds. Let's go!` : HF.PHRASES.speedStart[0], introKo: best ? `최고 기록: ${best.right}개 · ${best.sec}초` : '빠르게 읽어 봐요!',
+      steps: [{ type: 'speed', kind, cards }]
+    });
+  }
+  APP.startSpeed = startSpeed;
 
   function startWords(words, level) {
     APP.runSession({

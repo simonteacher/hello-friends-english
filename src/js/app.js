@@ -420,6 +420,16 @@
       bonus = 10 + stars * 5; xp = 30;
     } else if (o.kind === 'review') { S.logActivity('review'); bonus = 10; xp = 20; res.title = '🔁 복습 완료!'; }
     else if (o.kind === 'words') { S.logActivity('words', o.wordCount || 0); bonus = 8; xp = 15; res.title = '🧠 단어 학습 완료!'; }
+    else if (o.kind === 'speed') {
+      const sp = ctx.stats.speed || { right: 0, total: 0, sec: 0 };
+      S.logActivity('words', o.wordCount || 0); bonus = 6 + sp.right; xp = 15; res.title = '⚡ 스피드 모드 완료!';
+      d.speedBest = d.speedBest || {};
+      const old = d.speedBest[o.ref];
+      const better = !old || sp.right > old.right || (sp.right === old.right && sp.sec < old.sec);
+      if (better && sp.total) { d.speedBest[o.ref] = { right: sp.right, total: sp.total, sec: sp.sec }; }
+      res.extra.push(`${sp.right}/${sp.total} 정답 · ${sp.sec}초${better && old ? ' · 🏆 새 기록!' : ''}`);
+      res.stars = sp.right === sp.total ? 3 : sp.right >= sp.total * 0.7 ? 2 : 1;
+    }
     else if (o.kind === 'sight') { S.logActivity('words', o.wordCount || 0); bonus = 8; xp = 15; res.title = '👀 사이트워드 완료!'; res.extra.push(`${ctx.stats.right}번 맞혔어요`); }
     else if (o.kind === 'reading' && ctx.stats.listened) {
       const r = d.reads[o.ref] || { best: 0, times: 0 };
