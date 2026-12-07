@@ -296,6 +296,24 @@
         <div class="pv-row"><b>💬 개인정보</b><span>선생님에게 아이 이름 외의 개인정보(주소·학교·전화번호)는 묻지 않도록 지시돼 있어요.</span></div>
       </div>`;
     $('#p-rt').onclick = () => $('#p-rt').classList.toggle('on');
+    // 키 칸에 주소(URL)나 다른 글자가 같이 붙여 넣어지는 실수 막기
+    const KEY_FORM = { groq: /^gsk_[A-Za-z0-9]{20,}$/, openai: /^sk-[A-Za-z0-9_-]{20,}$/, anthropic: /^sk-ant-[A-Za-z0-9_-]{20,}$/, gemini: /^(AIza[A-Za-z0-9_-]{30,}|AQ\.[A-Za-z0-9_.-]{20,})$/ };
+    const KEY_START = { groq: 'gsk_', openai: 'sk-', anthropic: 'sk-ant-', gemini: 'AIza 또는 AQ.' };
+    const KEY_NAME = { groq: 'Groq', openai: 'OpenAI', anthropic: 'Claude', gemini: 'Gemini' };
+    const cleanKey = (v) => {
+      let t = String(v || '').trim().replace(/^["'`]|["'`]$/g, '');
+      const m = t.match(/[?&]key=([A-Za-z0-9_.-]+)/); if (m) t = m[1];
+      return t.replace(/\s+/g, '');
+    };
+    const checkKeys = () => {
+      for (const k of Object.keys(KEY_FORM)) {
+        const el = $('#k-' + k); const v = cleanKey(el.value);
+        if (!v || v.startsWith('••••')) continue;
+        el.value = v;
+        if (!KEY_FORM[k].test(v)) { el.focus(); APP.toast(`⚠️ ${KEY_NAME[k]} 키 모양이 아니에요. ${KEY_START[k]}로 시작하는 키만 복사해 넣어 주세요 (주소나 다른 글자 X)`, 5000); return false; }
+      }
+      return true;
+    };
     const collect = () => ({
       realtime: $('#p-rt').classList.contains('on'),
       chatProvider: $('#p-chat').value, sttProvider: $('#p-stt').value, ttsProvider: $('#p-tts').value,
@@ -304,11 +322,13 @@
       models: Object.fromEntries($$('[data-model]').map((i) => [i.dataset.model, i.value.trim()]))
     });
     $('#ai-save').onclick = async () => {
+      if (!checkKeys()) return;
       const r = await window.hf.ai.setConfig(collect());
       if (r.ok) { await SP.AI.refresh(); SFX.correct(); APP.toast('✅ AI 설정을 저장했어요', 2000); adminAI(); } else APP.toast('⚠️ ' + esc(r.error), 3000);
     };
     $$('[data-clear]').forEach((b) => (b.onclick = async () => { await window.hf.ai.setConfig({ keys: { [b.dataset.clear]: null } }); await SP.AI.refresh(); adminAI(); }));
     $('#ai-test').onclick = async () => {
+      if (!checkKeys()) return;
       await window.hf.ai.setConfig(collect()); await SP.AI.refresh();
       $('#ai-result').textContent = '테스트 중…';
       const r = await window.hf.ai.test();

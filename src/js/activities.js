@@ -211,6 +211,128 @@
     await C.wait(300);
   };
 
+  const emoSize = (e) => { const n = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(e)].length : [...e].length; return n >= 3 ? 'multi' : n === 2 ? 'two' : ''; };
+  // ---------------- 게임: 이야기 순서 맞추기 ----------------
+  A.order = async (C, st) => {
+    const items = st.items.map((x, i) => Object.assign({ i }, x));
+    let cards = HF.shuffle(items.slice());
+    if (cards.every((x, k) => x.i === k)) cards = cards.slice(1).concat(cards[0]);
+    C.setBoard(`<div class="game-head pop-in">🧩 ${esc(st.title || '이야기 순서 맞추기')} <small>처음 일어난 일부터 눌러요</small></div>
+      <div class="order-slots">${items.map((x, k) => `<div class="oslot" data-k="${k}"><b>${k + 1}</b></div>`).join('')}</div>
+      <div class="order-cards">${cards.map((x) => `<button class="ocard pop-in" data-i="${x.i}"><span class="oc-e ${emoSize(x.emoji)}">${x.emoji}</span>${st.showText ? `<small>${esc(x.text)}</small>` : ''}</button>`).join('')}</div>`);
+    const say = () => C.say(st.say || HF.PHRASES.orderIt[0], { ko: '이야기 순서대로 그림을 눌러요!', anim: 'nod' });
+    C.replayFn = say;
+    const btns = [...C.ui.board.querySelectorAll('.ocard')];
+    btns.forEach((b) => (b.disabled = true));
+    await say();
+    btns.forEach((b) => (b.disabled = false));
+    let next = 0, miss = 0;
+    await new Promise((resolve, reject) => {
+      btns.forEach((b) => (b.onclick = async () => {
+        if (!C.alive || b.disabled) return;
+        const i = +b.dataset.i;
+        if (i === next) {
+          SFX.correct(); b.disabled = true; b.classList.add('placed');
+          const slot = C.ui.board.querySelector(`.oslot[data-k="${next}"]`);
+          slot.innerHTML = `<b>${next + 1}</b><span class="oc-e ${emoSize(items[i].emoji)}">${items[i].emoji}</span>`; slot.classList.add('filled');
+          next++;
+          Voice.speak(items[i].text).catch(() => {});
+          if (next === items.length) resolve();
+        } else {
+          SFX.wrong(); miss++; C.mistakes++;
+          b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope');
+          if (miss === 3) { const hint = btns.find((x) => +x.dataset.i === next); hint && hint.classList.add('hint'); }
+        }
+      }));
+      C._rejectWait = () => reject(ABORT);
+    });
+    await C.wait(1400);
+    if (miss <= 1) C.stats.right++;
+    await C.praise(miss ? 1 : 2);
+  };
+
+  // ---------------- 게임: 단어 카드로 문장 만들기 ----------------
+  A.build = async (C, st) => {
+    const words = st.sentence.replace(/[.!?,]/g, '').split(/\s+/).filter(Boolean);
+    const end = (st.sentence.match(/[.!?]$/) || ['.'])[0];
+    let tiles = HF.shuffle(words.map((w, i) => ({ w, i })));
+    if (tiles.every((x, k) => x.i === k)) tiles = tiles.reverse();
+    C.setBoard(`<div class="game-head pop-in">🧱 문장 만들기 <small>${esc(st.ko || '')}</small></div>
+      ${st.emoji ? `<div class="build-pic pop-in">${st.emoji}</div>` : ''}
+      <div class="build-line">${words.map((_, k) => `<span class="bslot" data-k="${k}"></span>`).join(' ')}<span class="bend">${end}</span></div>
+      <div class="build-tiles">${tiles.map((t) => `<button class="btile pop-in" data-i="${t.i}">${esc(t.w)}</button>`).join('')}</div>`);
+    const say = () => C.say(st.sentence, { ko: st.ko, caption: '👂 ...' });
+    C.replayFn = say;
+    const btns = [...C.ui.board.querySelectorAll('.btile')];
+    btns.forEach((b) => (b.disabled = true));
+    await C.say(HF.PHRASES.buildIt[0], { ko: '잘 듣고 단어를 순서대로 눌러 문장을 만들어요!', anim: 'nod' });
+    await say();
+    btns.forEach((b) => (b.disabled = false));
+    let next = 0, miss = 0;
+    const norm = (w) => w.toLowerCase();
+    await new Promise((resolve, reject) => {
+      btns.forEach((b) => (b.onclick = () => {
+        if (!C.alive || b.disabled) return;
+        const w = words[+b.dataset.i];
+        if (norm(w) === norm(words[next])) {
+          SFX.pop ? SFX.pop() : SFX.correct(); b.disabled = true; b.classList.add('used');
+          const slot = C.ui.board.querySelector(`.bslot[data-k="${next}"]`); slot.textContent = words[next]; slot.classList.add('filled');
+          next++;
+          if (next === words.length) resolve();
+        } else {
+          SFX.wrong(); miss++; C.mistakes++;
+          b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope');
+          if (miss >= 3) { const h = btns.find((x) => !x.disabled && norm(words[+x.dataset.i]) === norm(words[next])); h && h.classList.add('hint'); }
+        }
+      }));
+      C._rejectWait = () => reject(ABORT);
+    });
+    C.ui.board.querySelector('.build-line').classList.add('done');
+    SFX.correct();
+    await C.say(st.sentence, { ko: st.ko, caption: st.sentence });
+    if (miss <= 1) C.stats.right++;
+    await C.praise(miss ? 1 : 2);
+  };
+
+  // ---------------- 게임: 단어와 그림 짝 맞추기 ----------------
+  A.match = async (C, st) => {
+    const pairs = st.pairs.slice(0, 4);
+    const left = HF.shuffle(pairs.map((p, i) => ({ i, p })));
+    const right = HF.shuffle(pairs.map((p, i) => ({ i, p })));
+    C.setBoard(`<div class="game-head pop-in">🃏 짝 맞추기 <small>단어를 누르고 → 맞는 그림을 눌러요</small></div>
+      <div class="match-grid"><div class="mcol">${left.map((x) => `<button class="mcard mw pop-in" data-i="${x.i}">${esc(x.p.w)}</button>`).join('')}</div>
+      <div class="mcol">${right.map((x) => `<button class="mcard me pop-in" data-i="${x.i}">${x.p.e}</button>`).join('')}</div></div>`);
+    const say = () => C.say(HF.PHRASES.matchIt[0], { ko: '단어와 그림을 짝지어요!', anim: 'nod' });
+    C.replayFn = say;
+    await say();
+    let pick = null, done = 0, miss = 0;
+    await new Promise((resolve, reject) => {
+      C.ui.board.querySelectorAll('.mw').forEach((b) => (b.onclick = () => {
+        if (b.disabled) return;
+        C.ui.board.querySelectorAll('.mw').forEach((x) => x.classList.remove('sel'));
+        b.classList.add('sel'); pick = +b.dataset.i; SFX.click();
+        const p = pairs[pick]; Voice.speak(p.say || HF.cap(p.w) + '!').catch(() => {});
+      }));
+      C.ui.board.querySelectorAll('.me').forEach((b) => (b.onclick = () => {
+        if (b.disabled) return;
+        if (pick === null) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
+        const w = C.ui.board.querySelector(`.mw[data-i="${pick}"]`);
+        if (+b.dataset.i === pick) {
+          SFX.correct(); [w, b].forEach((x) => { x.disabled = true; x.classList.add('matched'); x.classList.remove('sel'); });
+          C.hooks.result(pairs[pick].w, true); pick = null; done++;
+          if (done === pairs.length) resolve();
+        } else {
+          SFX.wrong(); miss++; C.mistakes++; C.hooks.result(pairs[pick].w, false);
+          b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope');
+        }
+      }));
+      C._rejectWait = () => reject(ABORT);
+    });
+    await C.wait(500);
+    if (miss <= 1) C.stats.right++;
+    await C.praise(miss ? 1 : 2);
+  };
+
   // 레벨 테스트용: 글자 자막·그림 힌트·다시 고르기·정답 표시 없음
   async function chooseTest(C, st) {
     const opts = HF.shuffle(st.options.slice());

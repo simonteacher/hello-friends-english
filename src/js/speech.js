@@ -246,6 +246,80 @@ Use a story only for level 5 or higher (3-6 pages). Every option needs an emoji.
     };
   }
 
+  // ---------------- AI 맞춤 수업: 카테고리별 ----------------
+  const EMO = (x) => String(x == null ? '' : x).slice(0, 16) || '⭐';
+  const TX = (x, n = 160) => String(x == null ? '' : x).replace(/["“”]/g, '').slice(0, n).trim();
+  const CAT_PROMPTS = {
+    words: (c) => `Make a vocabulary lesson about "${c.topic}". Pick 6 useful, concrete English words a level-${c.level} child can picture.
+Return JSON: {"title":"short English title","titleKo":"Korean title","emoji":"one emoji","intro":"one English sentence to start","introKo":"Korean","words":[{"w":"word","ko":"Korean meaning","e":"one emoji that clearly shows it","s":"very short example sentence using the word (level ${c.level})","sko":"Korean"}]}`,
+    sight: (c) => `Sight words to practice: ${c.sight.join(', ')}. For EACH word write one very short, fun sentence about "${c.topic}" that uses it, plus a 4-page mini story (one short sentence per page) that uses as many of these words as possible.
+Return JSON: {"title":"short English title","titleKo":"Korean","emoji":"one emoji","sentences":[{"w":"the sight word","s":"sentence","sko":"Korean","e":"emoji"}],"story":[{"text":"sentence","emoji":"emoji","ko":"Korean"}]}`,
+    story: (c) => `Write an ORIGINAL picture-book story about "${c.topic}" for a level-${c.level} child. Genre: ${c.genre || 'any fun genre (adventure, animals, funny, fantasy, family, science)'}. ${c.level <= 2 ? '5 pages, 3-5 words each, a repeating pattern.' : c.level <= 4 ? '6 pages, 4-7 words each.' : c.level <= 7 ? '7 pages, 5-9 words each, a clear beginning, problem and ending.' : '8 pages, 6-12 words each, with feelings and a small lesson.'} No quotation marks in the text.
+Then write 3 comprehension questions about the story, each with 3 short answer options (one correct) and an emoji for each option.
+Return JSON: {"title":"story title","titleKo":"Korean title","emoji":"one emoji","genre":"Korean genre name","pages":[{"text":"sentence","emoji":"1-2 emojis showing the scene (each page different)","ko":"Korean"}],"quiz":[{"q":"question","ko":"Korean question","o":[["emoji","correct answer"],["emoji","wrong"],["emoji","wrong"]],"a":0}]}`,
+    talk: (c) => `Plan a free-talking lesson about "${c.topic}". Give 3 warm-up words, an opening question, and 3 simple guided turns (used if the child gets stuck).
+Return JSON: {"title":"short English title","titleKo":"Korean title","emoji":"one emoji","opener":"friendly opening question","words":[{"w":"word","ko":"Korean","e":"emoji"}],"turns":[{"say":"teacher question","options":[{"text":"good answer","ok":true},{"text":"another good answer","ok":true},{"text":"silly wrong answer","ok":false}],"reply":"teacher reaction"}]}`,
+    game: (c) => `Make an English game lesson about "${c.topic}" for level ${c.level}. Use 8 concrete words with clear emojis. Also make 2 "odd one out" puzzles and 3 true/false picture questions.
+Return JSON: {"title":"short English title","titleKo":"Korean","emoji":"one emoji","words":[{"w":"word","ko":"Korean","e":"emoji"}],"odd":[{"o":[["emoji","word"],["emoji","word"],["emoji","word"],["emoji","word"]],"a":index_of_the_different_one,"why":"short English reason"}],"tf":[{"e":"emoji shown","s":"Is this a ...? (yes/no question)","a":true}]}`,
+    phonics: (c) => `Make a phonics lesson for level ${c.level}${c.topic ? ' with words about ' + c.topic + ' if possible' : ''}. Choose ONE target sound (${c.level <= 5 ? 'a short vowel like short a, or a simple consonant' : 'a digraph or blend like sh, ch, th, st'}). Give 5 decodable words with that sound.
+For each word give "parts" (letters or letter groups) and "say": the sounds spoken slowly then the word, e.g. "sh... ih... p... ship!".
+Return JSON: {"title":"short English title","titleKo":"Korean","emoji":"one emoji","sound":"the letters, e.g. sh","soundSay":"one sentence introducing the sound","words":[{"w":"ship","e":"🚢","ko":"배","parts":["sh","i","p"],"say":"sh... ih... p... ship!"}]}`,
+    sentence: (c) => `Make a sentence-building lesson about "${c.topic}". Choose ONE simple sentence pattern for level ${c.level} (for example: I can ___. / I like ___. / There is a ___ in the ___.) and 5 example sentences, ${c.level <= 4 ? '3-5' : '4-8'} words each, no commas or quotation marks.
+Return JSON: {"title":"short English title","titleKo":"Korean","emoji":"one emoji","pattern":"the pattern","patternKo":"Korean explanation of when to use it","sentences":[{"s":"sentence","ko":"Korean","e":"emoji"}]}`
+  };
+  async function makeCatLesson(ctx) {
+    if (!CAT_PROMPTS[ctx.cat]) return makeLesson(ctx);
+    const focus = ctx.words && ctx.words.length && ctx.cat === 'words' ? ` Include some of these words the child finds difficult if they fit: ${ctx.words.map((w) => w.w).join(', ')}.` : '';
+    const sys = persona(ctx) + '\n' + CAT_PROMPTS[ctx.cat](ctx) + focus + '\nUse simple, natural English for the level. Every emoji must clearly match its word.';
+    const r = await AI.call('chat', { system: sys, messages: [{ role: 'user', content: 'Please make the lesson now. Child interests: ' + (ctx.interests || 'animals, food, play') }], json: true, maxTokens: 3000 });
+    const base = { cat: ctx.cat, level: ctx.level, topic: ctx.topic, title: TX(r.title, 50) || 'My Lesson', titleKo: TX(r.titleKo, 50), emoji: EMO(r.emoji).slice(0, 8) };
+    const arr = (x, n) => (Array.isArray(x) ? x : []).slice(0, n);
+    const need = (cond) => { if (!cond) throw new Error('AI가 만든 수업이 너무 짧아요. 다시 시도해 주세요.'); };
+    switch (ctx.cat) {
+      case 'words': {
+        const words = arr(r.words, 8).filter((w) => w && w.w).map((w) => ({ w: TX(w.w, 30).toLowerCase(), ko: TX(w.ko, 30), e: EMO(w.e), s: TX(w.s), sko: TX(w.sko) }));
+        need(words.length >= 3);
+        return Object.assign(base, { intro: TX(r.intro) || "Let's learn new words!", introKo: TX(r.introKo) || '새 단어를 배워요!', words });
+      }
+      case 'sight': {
+        const sentences = arr(r.sentences, 8).filter((x) => x && x.s).map((x) => ({ w: TX(x.w, 20), s: TX(x.s), sko: TX(x.sko), e: EMO(x.e) }));
+        const story = arr(r.story, 6).filter((p) => p && p.text).map((p) => ({ text: TX(p.text), emoji: EMO(p.emoji), ko: TX(p.ko) }));
+        return Object.assign(base, { sentences, story });
+      }
+      case 'story': {
+        const pages = arr(r.pages, 10).filter((p) => p && p.text).map((p) => ({ text: TX(p.text, 200), emoji: EMO(p.emoji), ko: TX(p.ko, 200) }));
+        need(pages.length >= 3);
+        const quiz = arr(r.quiz, 4).filter((q) => q && q.q && Array.isArray(q.o) && q.o.length >= 2).map((q) => {
+          const o = q.o.slice(0, 3).map((x) => (Array.isArray(x) ? [EMO(x[0]), TX(x[1], 40)] : [EMO(x.e || x.emoji), TX(x.label || x.text, 40)]));
+          const a = Math.max(0, Math.min(o.length - 1, +q.a || 0));
+          return { q: TX(q.q), ko: TX(q.ko), o, a };
+        }).filter((q) => new Set(q.o.map((x) => x[1])).size === q.o.length);
+        return Object.assign(base, { genre: TX(r.genre, 20), pages, quiz });
+      }
+      case 'talk': {
+        const turns = arr(r.turns, 4).filter((t) => t && t.say && Array.isArray(t.options) && t.options.some((o) => o.ok)).map((t) => ({ say: TX(t.say), reply: TX(t.reply), options: t.options.slice(0, 3).map((o) => ({ text: TX(o.text, 60), ok: !!o.ok })) }));
+        return Object.assign(base, { opener: TX(r.opener) || `Let's talk about ${ctx.topic}!`, words: arr(r.words, 4).filter((w) => w && w.w).map((w) => ({ w: TX(w.w, 30).toLowerCase(), ko: TX(w.ko, 30), e: EMO(w.e) })), turns });
+      }
+      case 'game': {
+        const words = arr(r.words, 10).filter((w) => w && w.w).map((w) => ({ w: TX(w.w, 30).toLowerCase(), ko: TX(w.ko, 30), e: EMO(w.e) }));
+        need(words.length >= 4);
+        const odd = arr(r.odd, 3).filter((x) => x && Array.isArray(x.o) && x.o.length >= 3).map((x) => ({ o: x.o.slice(0, 4).map((y) => (Array.isArray(y) ? [EMO(y[0]), TX(y[1], 30)] : [EMO(y.e), TX(y.w || y.label, 30)])), a: +x.a || 0, why: TX(x.why) }));
+        const tf = arr(r.tf, 4).filter((x) => x && x.s && x.e).map((x) => ({ e: EMO(x.e), s: TX(x.s), a: x.a === true || x.a === 'true' || x.a === 'yes' }));
+        return Object.assign(base, { words, odd, tf });
+      }
+      case 'phonics': {
+        const words = arr(r.words, 6).filter((w) => w && w.w && Array.isArray(w.parts)).map((w) => ({ w: TX(w.w, 20).toLowerCase(), e: EMO(w.e), ko: TX(w.ko, 30), parts: w.parts.slice(0, 6).map((x) => TX(x, 4)), say: TX(w.say) || `${w.w}!` }));
+        need(words.length >= 3);
+        return Object.assign(base, { sound: TX(r.sound, 6), soundSay: TX(r.soundSay) || `Let's listen to a new sound!`, words });
+      }
+      case 'sentence': {
+        const sentences = arr(r.sentences, 6).filter((x) => x && x.s).map((x) => ({ s: TX(x.s, 80).replace(/,/g, ''), ko: TX(x.ko), e: EMO(x.e) }));
+        need(sentences.length >= 3);
+        return Object.assign(base, { pattern: TX(r.pattern, 60), patternKo: TX(r.patternKo, 80), sentences });
+      }
+    }
+  }
+
   /** 복습 단어로 예문 만들기 */
   async function reviewSentences(words, ctx) {
     const sys = persona(ctx) + `
@@ -375,5 +449,5 @@ Return JSON: {"suggestions": ["3 short things the child could say next, at their
     }
   }
 
-  window.HFSpeech = { AI, capture, transcribe, compare, talkReply, makeLesson, reviewSentences, analyze, validateLesson, motionWatch, coach, Realtime, persona, diffWords, diffHTML };
+  window.HFSpeech = { AI, capture, transcribe, compare, talkReply, makeLesson, reviewSentences, analyze, validateLesson, motionWatch, coach, Realtime, persona, diffWords, diffHTML, makeCatLesson };
 })();

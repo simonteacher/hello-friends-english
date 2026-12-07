@@ -90,8 +90,8 @@
     } else if (listKind === 'reading') {
       $('#list-title').textContent = '📖 원서 따라 읽기';
       const books = HF.READERS.filter((r) => r.level === listLevel);
-      box.innerHTML = books.map((b) => { const r = d.reads[b.id]; return `<button class="li-card book-card pop-in" data-id="${b.id}"><span class="li-ico">${b.emoji}</span><b>${esc(b.title)}</b><small>${b.pages.length}쪽 ${r ? `· 최고 ${Math.round(r.best * 100)}점 ${r.best >= 0.85 ? '🏆' : ''}` : '· 아직 안 읽었어요'}</small></button>`; }).join('') +
-        `<div class="li-note">선생님이 먼저 읽고 → 아이가 따라 읽어요. ${SP.AI.sttReady ? '🎧 AI가 단어마다 발음을 확인해서 초록/빨강으로 알려 줘요.' : '💡 OpenAI나 Groq(무료) 키를 넣으면 단어별 발음 점수를 알려 줘요.'}</div>`;
+      box.innerHTML = books.map((b) => { const r = d.reads[b.id]; return `<button class="li-card book-card pop-in" data-id="${b.id}"><span class="li-ico">${b.emoji}</span><b>${esc(b.title)}</b>${b.genre ? `<span class="genre">${esc(b.genre)}</span>` : ''}<small>${b.pages.length}쪽 · 퀴즈·게임 ${r ? `· 최고 ${Math.round(r.best * 100)}점 ${r.best >= 0.85 ? '🏆' : ''}` : '· 아직 안 읽었어요'}</small></button>`; }).join('') +
+        `<div class="li-note">선생님이 먼저 읽고 → 아이가 따라 읽어요. 다 읽으면 🎲 이야기 퀴즈, 순서 맞추기, 문장 만들기 게임을 해요. ${SP.AI.sttReady ? '🎧 AI가 단어마다 발음을 확인해서 초록/빨강으로 알려 줘요.' : '💡 OpenAI나 Groq(무료) 키를 넣으면 단어별 발음 점수를 알려 줘요.'}</div>`;
       $$('.li-card', box).forEach((b) => (b.onclick = () => { SFX.click(); startReading(HF.READERS.find((x) => x.id === b.dataset.id)); }));
     } else if (listKind === 'words') {
       $('#list-title').textContent = '🧠 단어 학습';
@@ -148,11 +148,36 @@
   }
 
   // ================= 원서 읽기 =================
+  // 이야기가 끝나면: 이야기 퀴즈 → 순서 맞추기 → (3단계부터) 문장 만들기
+  function storyGames(book) {
+    const L = book.level || 1, pages = book.pages;
+    const steps = [{ type: 'say', say: HF.PHRASES.storyGame[0], ko: '잘 읽었어요! 이제 이야기 퀴즈와 게임을 해요!', show: { emoji: '🎲' } }];
+    (book.quiz || []).forEach((q) => steps.push({
+      type: 'choose', say: q.q, ko: '📖 ' + q.ko, answer: q.o[q.a][1],
+      options: q.o.map(([e, l]) => ({ id: l, emoji: e, label: l }))
+    }));
+    // 순서 맞추기: 그림이 서로 다른 쪽을 고르게 골라요
+    const n = Math.min(L <= 2 ? 3 : 4, pages.length);
+    const idx = [];
+    for (let k = 0; k < n; k++) idx.push(Math.round((k * (pages.length - 1)) / (n - 1)));
+    const pick = [...new Set(idx)].map((i) => pages[i]);
+    if (pick.length >= 3 && new Set(pick.map((p) => p.emoji)).size === pick.length) {
+      steps.push({ type: 'order', items: pick.map((p) => ({ emoji: p.emoji, text: p.text })), showText: L >= 5 });
+    }
+    // 문장 만들기: 3~7 단어짜리 쪽 하나
+    if (L >= 3) {
+      const cand = pages.filter((p) => { const n = p.text.replace(/[.!?,]/g, '').split(/\s+/).length; return n >= 3 && n <= (L >= 7 ? 8 : 6) && !/[,']/.test(p.text); });
+      const p = cand[Math.floor(Math.random() * cand.length)];
+      if (p) steps.push({ type: 'build', sentence: p.text, ko: p.ko, emoji: p.emoji });
+    }
+    return steps;
+  }
+  APP.storyGames = storyGames;
+
   function startReading(book) {
-    const vocab = [];
     APP.runSession({
       kind: 'reading', ref: book.id, title: book.title, emoji: book.emoji, noHello: true, back: 'list', level: book.level,
-      steps: vocab.concat([{ type: 'readalong', title: book.title, pages: book.pages }]),
+      steps: [{ type: 'readalong', title: book.title, pages: book.pages }].concat(storyGames(book)),
       next: (() => { const same = HF.READERS.filter((r) => r.level === book.level); const i = same.indexOf(book); return same[i + 1] ? () => startReading(same[i + 1]) : null; })()
     });
   }
@@ -249,37 +274,153 @@
 
   // ================= AI 맞춤 수업 =================
   APP.openAiLessons = () => { listKind = 'ai'; APP.go('list'); };
+  const AI_CATS = [
+    { k: 'words', e: '📚', t: '단어', s: '주제 단어 6개 + 짝 맞추기' },
+    { k: 'sight', e: '👀', t: '사이트워드', s: '이 단계 사이트워드 + 미니 이야기' },
+    { k: 'story', e: '📖', t: '스토리', s: '새 이야기책 + 퀴즈·게임' },
+    { k: 'talk', e: '💬', t: '주제별 프리토킹', s: '준비 단어 → 자유 대화' },
+    { k: 'game', e: '🎮', t: '영어 게임', s: '짝 맞추기·풍선·다른 것 찾기·O/X' },
+    { k: 'phonics', e: '🔤', t: '파닉스', s: '소리 하나 + 소리 합쳐 읽기' },
+    { k: 'sentence', e: '🧱', t: '문장 만들기', s: '문장 패턴 + 단어 카드 놀이' },
+    { k: 'mix', e: '🎲', t: '골고루 섞어서', s: '약한 단어 중심 종합 수업' }
+  ];
+  const GENRES = ['아무거나', '모험', '동물', '웃긴 이야기', '판타지', '가족·친구', '과학·지식', '명작 동화 스타일'];
+  let aiCat = 'story';
   function renderAiList(box) {
     const d = D();
     $('#list-title').textContent = '🤖 AI 맞춤 수업';
-    const weak = S.weakWords(6);
-    box.innerHTML = `<div class="ai-make">
-        <div><b>나만을 위한 수업 만들기</b><p>${weak.length ? `자주 틀린 단어(${weak.map((w) => esc(w.w)).join(', ')})를 중심으로` : '지금 레벨에 맞는 재미있는 주제로'} AI 선생님이 새 수업을 만들어요.</p>
-        <label>좋아하는 것 (선택) <input id="ai-interest" placeholder="예: 공룡, 축구, 공주, 우주" value="${esc(d.settings.interests || '')}"></label>
-        <label>레벨 <select id="ai-level">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${n === d.level ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-        <button class="big-btn" id="ai-go" ${SP.AI.chatReady ? '' : 'disabled'}><span class="bb-ico">✨</span><b>만들기</b></button>
+    const cat = AI_CATS.find((c) => c.k === aiCat) || AI_CATS[0];
+    box.innerHTML = `<div class="ai-make" style="display:block">
+        <b>1. 무엇을 공부할까요?</b>
+        <div class="ai-cats">${AI_CATS.map((c) => `<button class="ai-cat ${c.k === aiCat ? 'on' : ''}" data-k="${c.k}"><span class="ac-e">${c.e}</span><b>${c.t}</b><small>${c.s}</small></button>`).join('')}</div>
+        <b>2. 주제와 레벨</b>
+        <div class="ai-opts">
+          <label>주제 / 좋아하는 것 <input id="ai-interest" placeholder="예: 공룡, 축구, 공주, 우주, 바다" value="${esc(d.settings.interests || '')}"></label>
+          <label>레벨 <select id="ai-level">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${n === d.level ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          ${aiCat === 'story' ? `<label>이야기 종류 <select id="ai-genre">${GENRES.map((g) => `<option>${g}</option>`).join('')}</select></label>` : ''}
+        </div>
+        <button class="big-btn" id="ai-go" style="margin-top:12px" ${SP.AI.chatReady ? '' : 'disabled'}><span class="bb-ico">${cat.e}</span><b>${cat.t} 수업 만들기</b></button>
       </div>
       ${SP.AI.chatReady ? '' : '<div class="li-note">💡 관리자 계정 → AI 설정에서 API 키를 넣어 주세요. Groq는 무료예요!</div>'}
       <h3 class="sub-h">내가 받은 AI 수업</h3>
-      <div class="card-list">${d.aiLessons.length ? d.aiLessons.slice().reverse().map((L) => `<button class="li-card pop-in" data-id="${L.id}"><span class="li-ico">${L.emoji}</span><b>${esc(L.title)}</b><small>${esc(L.titleKo || '')} · Lv.${L.level} ${L.done ? '· ' + '⭐'.repeat(L.stars || 1) : '· 새 수업!'}</small></button>`).join('') : '<p class="empty">아직 없어요. 위에서 만들어 보세요!</p>'}</div>`;
+      <div class="card-list">${d.aiLessons.length ? d.aiLessons.slice().reverse().map((L) => { const c = AI_CATS.find((x) => x.k === (L.cat || 'mix')); return `<button class="li-card pop-in" data-id="${L.id}"><span class="li-ico">${L.emoji}</span><b>${esc(L.title)}</b><small>${c ? `<span class="cat-tag">${c.e} ${c.t}</span> ` : ''}${esc(L.titleKo || '')} · Lv.${L.level} ${L.done ? '· ' + '⭐'.repeat(L.stars || 1) : '· 새 수업!'}</small></button>`; }).join('') : '<p class="empty">아직 없어요. 위에서 만들어 보세요!</p>'}</div>`;
+    $$('.ai-cat', box).forEach((b) => (b.onclick = () => { SFX.click(); d.settings.interests = $('#ai-interest').value.trim(); aiCat = b.dataset.k; renderAiList(box); }));
     $$('.li-card', box).forEach((b) => (b.onclick = () => { SFX.click(); playAi(d.aiLessons.find((x) => x.id === b.dataset.id)); }));
     $('#ai-go').onclick = async () => {
       SFX.click();
       d.settings.interests = $('#ai-interest').value.trim(); S.save();
       const level = +$('#ai-level').value;
-      APP.go('wait'); $('#wait-title').textContent = '선생님이 수업을 만들고 있어요…';
+      const genre = $('#ai-genre') && $('#ai-genre').value !== '아무거나' ? $('#ai-genre').value : '';
+      const topic = d.settings.interests || ['animals', 'food', 'toys', 'the park', 'the sea', 'dinosaurs'][Math.floor(Math.random() * 6)];
+      APP.go('wait'); $('#wait-title').textContent = `선생님이 ${cat.t} 수업을 만들고 있어요…`;
       try {
-        const L = await SP.makeLesson({ level, teacher: d.settings.teacher, name: S.user().name, words: S.weakWords(6), interests: d.settings.interests });
-        d.aiLessons.push(L); if (d.aiLessons.length > 20) d.aiLessons.shift(); S.save();
+        const ctx = { cat: aiCat, level, topic, genre, teacher: d.settings.teacher, name: S.user().name, words: S.weakWords(6), interests: d.settings.interests };
+        if (aiCat === 'sight') ctx.sight = pickSight(level).map((x) => x.w);
+        const raw = await SP.makeCatLesson(ctx);
+        const L = raw.steps ? Object.assign(raw, { cat: 'mix' }) : buildAiLesson(raw);
+        d.aiLessons.push(L); if (d.aiLessons.length > 30) d.aiLessons.shift(); S.save();
         playAi(L);
       } catch (e) {
+        console.error(e);
         APP.go('list');
         APP.popup(`<div class="pop-big">😥</div><h3>수업을 만들지 못했어요</h3><p>${esc(e.message === 'NO_KEY' ? 'AI 키가 설정되지 않았어요.' : e.message)}</p>`);
       }
     };
   }
+  function pickSight(level) {
+    const d = D(), L = HF.SIGHT[level - 1];
+    const st = (x) => { const w = d.words[x.w.toLowerCase()]; return !w ? 0 : w.box >= 2 ? 2 : 1; };
+    return shuffle(L.words.slice()).sort((a, b) => st(a) - st(b)).slice(0, 4);
+  }
+  const YNO = [{ id: 'Yes', emoji: '⭕', label: 'Yes' }, { id: 'No', emoji: '❌', label: 'No' }];
+  function buildAiLesson(r) {
+    const lv = r.level;
+    let steps = [], intro = r.intro, introKo = r.introKo;
+    const matchStep = (ws) => (ws.length >= 3 ? [{ type: 'match', pairs: shuffle(ws.slice()).slice(0, 4).map((w) => ({ w: w.w, e: w.e, say: HF.cap(w.w) + '!' })) }] : []);
+    switch (r.cat) {
+      case 'words': {
+        const sentences = {}; r.words.forEach((w) => { if (w.s) sentences[w.w] = { s: w.s, ko: w.sko }; });
+        steps = wordSteps(r.words.map((w) => ({ w: w.w, ko: w.ko, e: w.e, src: 'ai' })), { sentences }).concat(matchStep(r.words));
+        break;
+      }
+      case 'sight': {
+        const L = HF.SIGHT[lv - 1];
+        const picks = pickSightFrom(L, r.sentences);
+        steps = sightSteps(L, picks, true);
+        if (r.story && r.story.length >= 2) {
+          steps.push({ type: 'say', say: HF.PHRASES.readStart[0], ko: '이 단어들이 나오는 짧은 이야기를 읽어요!', show: { emoji: '📖' } });
+          steps.push({ type: 'readalong', title: r.title, pages: r.story });
+          const b = r.story.find((p) => { const n = p.text.split(/\s+/).length; return n >= 3 && n <= 7 && !/[,']/.test(p.text); });
+          if (b) steps.push({ type: 'build', sentence: b.text, ko: b.ko, emoji: b.emoji });
+        }
+        intro = HF.PHRASES.sightStart[0]; introKo = '매일 보는 단어를 연습해요!';
+        break;
+      }
+      case 'story': {
+        const book = { id: 'ai-book', level: lv, title: r.title, emoji: r.emoji, pages: r.pages, quiz: r.quiz };
+        steps = [{ type: 'readalong', title: r.title, pages: r.pages }].concat(storyGames(book));
+        intro = `I wrote a new story just for you! It is called ${r.title}.`; introKo = '너를 위해 새 이야기를 썼어요!';
+        break;
+      }
+      case 'talk': {
+        r.words.forEach((w) => { S.addWord(w.w, { w: w.w, ko: w.ko, e: w.e, src: 'ai' }); steps.push({ type: 'repeat', say: HF.cap(w.w) + '!', target: w.w, show: { emoji: w.e, word: w.w }, mean: w.ko, ko: `${w.w} = ${w.ko}` }); });
+        const d = D();
+        const topic = { id: 'ai-topic', level: lv, title: r.titleKo || r.title, emoji: r.emoji, opener: r.opener, turns: r.turns.length ? r.turns : [{ say: r.opener, options: [{ text: 'Yes!', ok: true }, { text: 'I like it!', ok: true }], reply: 'Great!' }] };
+        steps.push({ type: 'freetalk', topic, maxTurns: 10, ctx: { level: lv, teacher: d.settings.teacher, name: S.user().name } });
+        intro = "Let's learn some words first, then we will talk!"; introKo = '먼저 단어를 배우고, 그다음에 이야기해요!';
+        break;
+      }
+      case 'game': {
+        const ws = r.words;
+        ws.forEach((w) => S.addWord(w.w, { w: w.w, ko: w.ko, e: w.e, src: 'ai' }));
+        steps.push({ type: 'say', say: HF.PHRASES.gameStart[0], ko: '영어 게임을 해요!', show: { emoji: '🎮' } });
+        steps = steps.concat(matchStep(ws));
+        shuffle(ws.slice()).slice(0, 2).forEach((w) => {
+          const others = shuffle(ws.filter((x) => x.w !== w.w)).slice(0, 2);
+          steps.push({ type: 'choose', sayList: [HF.PHRASES.findWord[0], HF.cap(w.w) + '!'], caption: '👂 잘 듣고 그림을 골라요', ko: '듣고 맞는 그림을 골라요!', answer: w.w, word: w.w, options: [w].concat(others).map((x) => ({ id: x.w, emoji: x.e })) });
+        });
+        const pool = shuffle(ws.slice()).slice(0, 4).map((w) => w.w);
+        steps.push({ type: 'balloon', say: `Pop the ${pool[0]} balloons!`, ko: `${pool[0]} 풍선을 터뜨려요!`, target: pool[0], pool, need: 4 });
+        r.odd.forEach((x) => { if (!x.o[x.a]) return; steps.push({ type: 'choose', say: 'Which one is different?', ko: '하나만 다른 것은?', answer: x.o[x.a][1], options: x.o.map(([e, l]) => ({ id: l, emoji: e, label: l })) }); if (x.why) steps.push({ type: 'say', say: x.why, ko: '', show: { emoji: x.o[x.a][0] } }); });
+        r.tf.forEach((x) => steps.push({ type: 'choose', say: x.s, ko: '맞으면 Yes, 틀리면 No!', show: { emoji: x.e }, answer: x.a ? 'Yes' : 'No', options: YNO }));
+        intro = HF.PHRASES.gameStart[0]; introKo = '영어 게임을 해요!';
+        break;
+      }
+      case 'phonics': {
+        steps.push({ type: 'say', say: r.soundSay, ko: `오늘의 소리: ${r.sound}`, show: { big: r.sound } });
+        r.words.forEach((w) => {
+          S.addWord(w.w, { w: w.w, ko: w.ko, e: w.e, src: 'ai' });
+          steps.push({ type: 'blend', parts: w.parts, say: w.say, word: w.w, emoji: w.e, ko: `소리를 합치면? ${w.w} (${w.ko})` });
+          steps.push({ type: 'repeat', say: HF.cap(w.w) + '!', target: w.w, show: { emoji: w.e, word: w.w }, mean: w.ko, ko: `"${w.w}" 따라 말해 봐요!` });
+        });
+        steps = steps.concat(matchStep(r.words));
+        intro = "Every letter has a sound! Let's listen!"; introKo = '소리를 듣고 합쳐서 읽어 봐요!';
+        break;
+      }
+      case 'sentence': {
+        steps.push({ type: 'say', say: `Today's pattern is: ${r.pattern.replace(/_+/g, 'blank')}`, ko: r.patternKo, show: { word: r.pattern, emoji: '🧱' } });
+        r.sentences.forEach((x) => steps.push({ type: 'repeat', say: x.s, target: x.s, show: { emoji: x.e, word: x.s }, ko: x.ko }));
+        shuffle(r.sentences.slice()).slice(0, 3).forEach((x) => steps.push({ type: 'build', sentence: x.s, ko: x.ko, emoji: x.e }));
+        intro = "Let's make sentences together!"; introKo = '문장을 만들어 봐요!';
+        break;
+      }
+    }
+    return {
+      id: 'ai-' + Date.now().toString(36), ai: true, cat: r.cat, level: lv, title: r.title, titleKo: r.titleKo, emoji: r.emoji,
+      intro: intro || 'I made a special lesson just for you!', introKo: introKo || '너만을 위한 수업을 만들었어요!', steps
+    };
+  }
+  function pickSightFrom(L, sentences) {
+    const picks = [];
+    (sentences || []).forEach((x) => {
+      const base = L.words.find((y) => y.w.toLowerCase() === String(x.w).toLowerCase());
+      if (base && !picks.includes(base) && new RegExp(`\\b${base.w}\\b`, 'i').test(x.s)) picks.push(Object.assign({}, base, { s: x.s, sko: x.sko || base.sko }));
+    });
+    return picks.length ? picks.slice(0, 5) : pickSight(L.level);
+  }
   function playAi(L) {
-    APP.runSession({ kind: 'ai', ref: L.id, title: L.title, emoji: L.emoji, intro: L.intro, introKo: L.introKo, steps: L.steps, back: 'list', level: L.level });
+    const talk = L.cat === 'talk';
+    APP.runSession({ kind: 'ai', ref: L.id, title: L.title, emoji: L.emoji, intro: L.intro, introKo: L.introKo, steps: L.steps, back: 'list', level: L.level, noBye: talk });
   }
 
   // ================= 보여 주기 놀이 =================
