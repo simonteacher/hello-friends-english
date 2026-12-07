@@ -90,8 +90,10 @@
     } else if (listKind === 'reading') {
       $('#list-title').textContent = '📖 원서 따라 읽기';
       const books = HF.READERS.filter((r) => r.level === listLevel);
-      box.innerHTML = books.map((b) => { const r = d.reads[b.id]; return `<button class="li-card book-card pop-in" data-id="${b.id}"><span class="li-ico">${b.emoji}</span><b>${esc(b.title)}</b>${b.genre ? `<span class="genre">${esc(b.genre)}</span>` : ''}<small>${b.pages.length}쪽 · 퀴즈·게임 ${r ? `· 최고 ${Math.round(r.best * 100)}점 ${r.best >= 0.85 ? '🏆' : ''}` : '· 아직 안 읽었어요'}</small></button>`; }).join('') +
-        `<div class="li-note">선생님이 먼저 읽고 → 아이가 따라 읽어요. 다 읽으면 🎲 이야기 퀴즈, 순서 맞추기, 문장 만들기 게임을 해요. ${SP.AI.sttReady ? '🎧 AI가 단어마다 발음을 확인해서 초록/빨강으로 알려 줘요.' : '💡 OpenAI나 Groq(무료) 키를 넣으면 단어별 발음 점수를 알려 줘요.'}</div>`;
+      const rm = d.settings.readMode || 'follow';
+      box.innerHTML = `<div class="read-mode"><b>읽기 방법</b><div class="seg" id="read-mode"><button data-v="follow" class="${rm === 'follow' ? 'on' : ''}">🎤 따라 읽기</button><button data-v="listen" class="${rm === 'listen' ? 'on' : ''}">🎧 쭉 읽어주기</button></div><small>${rm === 'listen' ? '선생님이 끝까지 읽어 줘요. 모르는 단어는 눌러서 다시 들어요.' : '선생님이 한 쪽씩 읽으면 따라 읽어요.'}</small><span class="read-count">읽은 책 ${books.filter((b) => d.reads[b.id]).length} / ${books.length}</span></div>` + books.map((b) => { const r = d.reads[b.id]; return `<button class="li-card book-card pop-in" data-id="${b.id}"><span class="li-ico">${b.emoji}</span><b>${esc(b.title)}</b>${b.genre ? `<span class="genre">${esc(b.genre)}</span>` : ''}<small>${b.pages.length}쪽 · 퀴즈·게임 ${r ? `· 최고 ${Math.round(r.best * 100)}점 ${r.best >= 0.85 ? '🏆' : ''}` : '· 아직 안 읽었어요'}</small></button>`; }).join('') +
+        `<div class="li-note">👆 책 속 단어를 누르면 그 단어를, 🔊를 누르면 문장을 다시 읽어 줘요. 다 읽으면 🎲 이야기 퀴즈, 순서 맞추기, 문장 만들기 게임을 해요. ${SP.AI.sttReady && d.settings.sttCheck === 'ai' ? '🎯 AI가 단어마다 발음을 확인해서 초록/빨강으로 알려 줘요.' : ''}</div>`;
+      $$('#read-mode button', box).forEach((b) => (b.onclick = () => { SFX.click(); d.settings.readMode = b.dataset.v; S.save(); renders.list(); }));
       $$('.li-card', box).forEach((b) => (b.onclick = () => { SFX.click(); startReading(HF.READERS.find((x) => x.id === b.dataset.id)); }));
     } else if (listKind === 'words') {
       $('#list-title').textContent = '🧠 단어 학습';
@@ -470,12 +472,13 @@
     $('#settings').innerHTML = `
       <div class="p-card"><h3>⚙️ 수업 설정</h3>
         <div class="p-row"><span>현재 단계</span><select id="s-level">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option value="${n}" ${n === d.level ? 'selected' : ''}>${lvName(n)} ${LEVELS[n - 1].name}</option>`).join('')}</select></div>
-        <div class="p-row"><span>🐢 선생님 말하기 속도<small>단계가 올라갈수록 조금씩 빨라져요 · 지금 Level ${d.level}: ${Math.round(Voice.setLevel(d.level) * 100)}%</small></span><select id="s-speed">${[[0.9, '더 천천히'], [1, '단계에 맞게 (추천)'], [1.1, '조금 빠르게']].map(([v, t]) => `<option value="${v}" ${(+s.speechMul || 1) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-        <div class="p-row"><span>선생님</span><div class="seg" id="s-teacher"><button data-v="emma" class="${s.teacher === 'emma' ? 'on' : ''}">Emma 🇺🇸</button><button data-v="tom" class="${s.teacher === 'tom' ? 'on' : ''}">Tom 🇨🇦</button></div></div>
+        <div class="p-row"><span>🐢 선생님 말하기 속도<small>단계가 올라갈수록 조금씩 빨라져요 · 지금 Level ${d.level}: ${Math.round(Voice.setLevel(d.level) * 100)}%</small></span><select id="s-speed">${[[0.85, '아주 천천히'], [0.92, '더 천천히'], [1, '단계에 맞게 (추천)'], [1.1, '조금 빠르게']].map(([v, t]) => `<option value="${v}" ${(+s.speechMul || 1) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="p-row"><span>선생님</span><select id="s-teacher">${Object.entries(window.HFTeacher.LOOKS).map(([k, L]) => `<option value="${k}" ${s.teacher === k ? 'selected' : ''}>${L.name} · ${L.from}</option>`).join('')}</select></div>
+        <div class="p-row"><span>⚡ 따라 말하기 확인 방식<small>빠르게: 목소리만 들리면 바로 넘어가요 (기다림 없음)<br>정확하게: AI가 발음을 듣고 채점해요 (1~3초 기다려요)</small></span><select id="s-check">${[['fast', '⚡ 빠르게 (추천)'], ['ai', '🎯 정확하게 (AI 채점)']].map(([v, t]) => `<option value="${v}" ${(s.sttCheck || 'fast') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="p-row"><span>영어 자막</span>${sw('enSub')}</div>
         <div class="p-row"><span>한국어 자막<small>익숙해지면 꺼 주세요</small></span>${sw('koSub')}</div>
         <div class="p-row"><span>내 얼굴 화면 (카메라)<small>저장·전송하지 않아요</small></span>${sw('camera')}</div>
-        <div class="p-row"><span>마이크 (말하기 인식)<small>AI 키가 있을 때만 음성인식 서버로 보내요</small></span>${sw('mic')}</div>
+        <div class="p-row"><span>마이크 (말하기 인식)<small>프리토킹과 '정확하게' 확인일 때만 AI 음성인식으로 보내요</small></span>${sw('mic')}</div>
         <div class="p-row"><span>효과음</span>${sw('sfx')}</div>
         <div class="p-row"><span>👀 선생님이 카메라로 보기<small>카메라 화면은 이 기기 안에서만 분석해요 · 사진은 어디에도 보내지 않아요</small></span>${sw('vision')}</div>
         <div class="p-row"><span>🎙️ 버튼 없이 대화하기<small>끄면 마이크 버튼을 눌러서 말해요</small></span>${sw('handsFree')}</div>
@@ -488,7 +491,8 @@
         <div class="p-row"><span>학습 플랜 · 기록</span><button class="btn-soft" data-go="dash">대시보드</button></div>
       </div>`;
     $$('[data-sw]').forEach((b) => (b.onclick = () => { const k = b.dataset.sw; s[k] = !s[k]; b.classList.toggle('on', s[k]); S.save(); APP.applySettings(); SFX.click(); }));
-    $$('#s-teacher button').forEach((b) => (b.onclick = () => { s.teacher = b.dataset.v; $$('#s-teacher button').forEach((x) => x.classList.toggle('on', x === b)); S.save(); APP.applySettings(); }));
+    $('#s-teacher').onchange = (e) => { s.teacher = e.target.value; s.teacherChosen = true; S.save(); APP.applySettings(); APP.renders.home && 0; };
+    $('#s-check').onchange = (e) => { s.sttCheck = e.target.value; S.save(); };
     $('#s-limit').onchange = (e) => { s.limit = +e.target.value; S.save(); };
     $('#s-speed').onchange = (e) => { s.speechMul = +e.target.value; S.save(); APP.applySettings(); renders.settings(); Voice.speak(HF.PHRASES.hello[1]); };
     $('#s-level').onchange = (e) => { d.level = +e.target.value; S.save(); APP.applySettings(); renders.settings(); };

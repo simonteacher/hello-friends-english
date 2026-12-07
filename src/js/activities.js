@@ -99,7 +99,9 @@
       this.ui.pip.classList.remove('listening');
       this.check();
       let text = null;
-      if (cap.heard && cap.wav && S.AI.sttReady) {
+      // 빠르게(기본): 목소리만 확인하고 바로 넘어가요 · 정확하게: AI 음성인식으로 채점
+      const useAI = S.AI.sttReady && (opt.ai || this.opts.sttCheck === 'ai');
+      if (cap.heard && cap.wav && useAI) {
         if (label) label.textContent = '듣고 있어요…';
         this.ui.teacher.pose('think');
         text = await S.transcribe(cap.wav, opt.hint);
@@ -613,30 +615,104 @@
 
 
   // ---------------- 원서 따라 읽기 ----------------
+  // ---------------- 원서 읽기 ----------------
+  // follow: 선생님이 읽고 → 아이가 따라 읽기 · listen: 선생님이 끝까지 쭉 읽어 주기
+  // 두 방법 모두 단어를 누르면 그 단어를, 🔊를 누르면 문장을 다시 읽어 줘요
   A.readalong = async (C, st) => {
+    const mode = st.mode || C.opts.readMode || 'follow';
+    const n = st.pages.length;
+    const pageHTML = (p, i) => {
+      const words = p.text.split(' ');
+      return `<div class="book page-in"><div class="book-title">📖 ${esc(st.title)} ${mode === 'listen' ? '<span class="book-mode">🎧 쭉 읽어주기</span>' : ''}</div><div class="book-pic">${p.emoji}</div>
+        <div class="book-text">${words.map((w, j) => `<span data-j="${j}">${esc(w)}</span>`).join(' ')} <button class="book-say" title="문장 다시 듣기">🔊</button></div>
+        ${p.ko ? `<div class="book-ko">${esc(p.ko)}</div>` : ''}
+        <div class="mic-slot read-slot"></div>
+        <div class="book-nav">${mode === 'listen'
+          ? `<button class="btn-soft bn-prev" ${i === 0 ? 'disabled' : ''}>◀ 이전</button><button class="btn-soft bn-play">⏸ 멈춤</button><button class="btn-soft bn-next">다음 ▶</button>`
+          : '<button class="btn-soft page-skip">다음 ▶</button>'}</div>
+        <div class="book-page">${i + 1} / ${n}</div>
+        <div class="book-tip">👆 모르는 단어를 누르면 다시 읽어 줘요</div></div>`;
+    };
+    // 한 쪽을 화면에 보여 주고, 읽기·누르기를 연결
+    const showPage = (i) => {
+      const p = st.pages[i];
+      C.setBoard(pageHTML(p, i));
+      const spans = [...C.ui.board.querySelectorAll('.book-text span')];
+      const words = p.text.split(' ');
+      const lens = words.map((w) => w.length + 2); const total = lens.reduce((a, b) => a + b, 0);
+      const ctl = { busyMic: false, tapped: false };
+      ctl.read = () => C.say(p.text, { ko: p.ko, onProgress: (f) => { let acc = 0; const pos = f * total * 1.05; spans.forEach((s, j) => { s.classList.toggle('read', acc < pos); acc += lens[j]; }); } });
+      C.replayFn = ctl.read;
+      spans.forEach((sp) => (sp.onclick = async () => {
+        if (ctl.busyMic) return;
+        const w = sp.textContent.replace(/[^A-Za-z0-9'’-]/g, '');
+        if (!w) return;
+        ctl.tapped = true; ctl.onTap && ctl.onTap();
+        Voice.stop();
+        spans.forEach((x) => x.classList.remove('tap')); sp.classList.add('tap');
+        C.ui.caption(w, '');
+        await Voice.speak(w, { quick: true, onLevel: (v) => C.ui.teacher.setMouth(v) }).catch(() => {});
+        C.ui.teacher.setMouth(0);
+        setTimeout(() => sp.classList.remove('tap'), 600);
+      }));
+      C.ui.board.querySelector('.book-say').onclick = () => { if (ctl.busyMic) return; ctl.tapped = true; ctl.onTap && ctl.onTap(); Voice.stop(); SFX.click(); setTimeout(() => ctl.read().catch(() => {}), 60); };
+      return { p, spans, ctl };
+    };
+
+    if (mode === 'listen') {
+      await C.say(HF.PHRASES.readListen[0], { ko: '선생님이 끝까지 읽어 줄게요. 모르는 단어는 눌러 봐요!', anim: 'wave' });
+      let i = 0, paused = false;
+      while (i < n) {
+        C.check();
+        const { ctl } = showPage(i);
+        const playBtn = C.ui.board.querySelector('.bn-play');
+        const setPlay = () => { playBtn.textContent = paused ? '▶ 계속 읽기' : '⏸ 멈춤'; };
+        setPlay();
+        const action = await new Promise((resolve, reject) => {
+          let done = false;
+          const go = (a) => { if (done) return; done = true; Voice.stop(); resolve(a); };
+          C._rejectWait = () => reject(ABORT);
+          C.ui.board.querySelector('.bn-next').onclick = () => { SFX.click(); go('next'); };
+          C.ui.board.querySelector('.bn-prev').onclick = () => { SFX.click(); go('prev'); };
+          // 단어/문장을 누르면 자동 넘김을 잠깐 멈춰요
+          ctl.onTap = () => { if (!paused) { paused = true; setPlay(); } };
+          const auto = async () => {
+            await ctl.read().catch(() => {});
+            if (done || paused) return;
+            C.ui.board.querySelectorAll('.book-text span').forEach((s) => s.classList.add('read'));
+            setTimeout(() => { if (!paused) go('next'); }, 1100);
+          };
+          playBtn.onclick = () => { SFX.click(); paused = !paused; setPlay(); if (!paused) { Voice.stop(); setTimeout(auto, 80); } else Voice.stop(); };
+          if (!paused) auto();
+        });
+        i = action === 'prev' ? Math.max(0, i - 1) : i + 1;
+      }
+      C.stats.listened = true;
+      C.setBoard(`<div class="book page-in"><div class="book-pic">🏆</div><div class="book-text end">The End</div><div class="heard-text">🎧 끝까지 잘 들었어요!</div></div>`);
+      SFX.fanfare(); C.ui.teacher.pose('cheer', 1500); C.ui.buddy && C.ui.buddy.cheer();
+      await C.say(rnd(HF.PHRASES.goodReading));
+      await C.wait(500);
+      return;
+    }
+
     await C.say(HF.PHRASES.readStart[0], { ko: '선생님이 먼저 읽고, 그다음에 따라 읽어요!', anim: 'wave' });
     const scores = [];
-    for (let i = 0; i < st.pages.length; i++) {
-      const p = st.pages[i];
-      const words = p.text.split(' ');
-      C.setBoard(`<div class="book page-in"><div class="book-title">📖 ${esc(st.title)}</div><div class="book-pic">${p.emoji}</div>
-        <div class="book-text">${words.map((w) => `<span>${esc(w)}</span>`).join(' ')}</div><div class="mic-slot read-slot"></div>
-        <div class="book-page">${i + 1} / ${st.pages.length}</div><button class="btn-soft page-skip">다음 ▶</button></div>`);
-      const spans = [...C.ui.board.querySelectorAll('.book-text span')];
-      const lens = words.map((w) => w.length + 2); const total = lens.reduce((a, b) => a + b, 0);
-      const read = () => C.say(p.text, { ko: p.ko, onProgress: (f) => { let acc = 0; const pos = f * total * 1.05; spans.forEach((s, j) => { s.classList.toggle('read', acc < pos); acc += lens[j]; }); } });
-      C.replayFn = read;
+    for (let i = 0; i < n; i++) {
+      const { p, spans, ctl } = showPage(i);
       let skip = false;
-      C.ui.board.querySelector('.page-skip').onclick = () => { skip = true; SFX.click(); C._abortListen && C._abortListen(); };
-      await read();
+      C.ui.board.querySelector('.page-skip').onclick = () => { skip = true; SFX.click(); Voice.stop(); C._abortListen && C._abortListen(); };
+      await ctl.read();
       spans.forEach((s) => s.classList.add('read'));
       let best = 0;
       for (let attempt = 0; attempt < 2 && !skip; attempt++) {
         spans.forEach((s) => s.classList.remove('read', 'ok', 'miss'));
         if (i === 0 && attempt === 0) await C.say(HF.PHRASES.readYou[0], { ko: '이제 따라 읽어 봐요!', caption: '🎤 ' + p.text });
+        else C.ui.caption('🎤 ' + p.text, p.ko);
         C.ui.board.querySelector('.read-slot').innerHTML = MIC_UI.replace('따라 말해요!', '소리 내어 읽어요!');
         C.ui.teacher.pose('listen'); SFX.listenStart();
+        ctl.busyMic = true;
         const r = await C.listen(Math.min(12000, 4000 + p.text.length * 120), { hint: p.text });
+        ctl.busyMic = false;
         C.ui.teacher.pose('idle');
         C.ui.board.querySelector('.read-slot').innerHTML = '';
         if (skip) break;
@@ -646,17 +722,17 @@
           C.ui.board.querySelector('.read-slot').innerHTML = `<div class="heard-text">🎧 “${esc(r.text)}” · ${Math.round(cmp.score * 100)}점</div>`;
           best = Math.max(best, cmp.score);
           if (cmp.score >= 0.7) { await C.praise(cmp.score === 1 ? 3 : 2); break; }
-          if (attempt === 0) { SFX.wrong(); await C.say(HF.PHRASES.almost[0], { anim: 'nod' }); await read(); continue; }
+          if (attempt === 0) { SFX.wrong(); await C.say(HF.PHRASES.almost[0], { anim: 'nod' }); await ctl.read(); continue; }
           await C.say(rnd(HF.PHRASES.goodTry), { anim: 'nod' });
         } else if (r.r === 'heard' || r.r === 'button') {
           spans.forEach((s) => s.classList.add('ok'));
           best = 1; await C.praise(2); break;
         } else if (attempt === 0) {
-          await C.say(rnd(HF.PHRASES.together), { anim: 'nod' }); await read();
+          await C.say(rnd(HF.PHRASES.together), { anim: 'nod' }); await ctl.read();
         }
       }
       scores.push(best);
-      await C.wait(500);
+      await C.wait(400);
     }
     const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
     C.stats.reads.push(avg);
@@ -710,7 +786,7 @@
         for (let attempt = 0; attempt < 2 && !ended; attempt++) {
           await C.say(fixed, { anim: 'nod', caption: fixed });
           slot.innerHTML = MIC_UI; SFX.listenStart(); C.ui.teacher.pose('listen');
-          const r = await C.listen(fixed.length > 14 ? 7500 : 5500, { hint: fixed });
+          const r = await C.listen(fixed.length > 14 ? 7500 : 5500, { hint: fixed, ai: true });
           C.ui.teacher.pose('idle');
           let ok = r.r === 'heard' || r.r === 'button', score = ok ? 1 : 0;
           if (r.text) { const cmp = S.compare(fixed, r.text); score = cmp.score; ok = cmp.score >= 0.7; slot.innerHTML = heardHTML(cmp, r.text); }
@@ -768,7 +844,7 @@
         setState('연결하는 중…', 'wait');
         rt = new S.Realtime({
           instructions: S.persona(ctx) + `\nTopic: ${ctx.topic}. Start by greeting the child warmly and asking: "${topic.opener}". Speak slowly and clearly. Keep every reply short (1-2 sentences).`,
-          voice: C.opts.teacher,
+          voice: window.HFTeacher ? window.HFTeacher.voiceOf(C.opts.teacher) : C.opts.teacher,
           onLevel: (v) => T.setMouth(v),
           onSpeaking: (on) => { if (on) { T.pose('nod', 900); setState('선생님이 말하는 중', 'talk'); } else if (!paused) setState('그냥 말하면 돼요 🎙️', 'listen'); },
           onKidStart: () => {

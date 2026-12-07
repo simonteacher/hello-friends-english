@@ -27,6 +27,7 @@
     findWord: ['Find this word!'],
     readStart: ["Let's read a book together! I read first, then you read."],
     readYou: ['Now you read it!'],
+    readListen: ['Listen to the story. Tap any word you want to hear again!'],
     goodReading: ['Great reading!', 'Wonderful! You read it so well!', 'Beautiful reading!'],
     almost: ['Almost! Listen once more.'],
     levelTest: ["Let's see how much English you know! Just do your best. It's okay to guess!"],
@@ -514,7 +515,7 @@
   }
   const TEACHERS = { emma: 'Emma', tom: 'Tom' };
   function lineId(voice, text) { return hash(voice + '|' + text); }
-  function teacherText(text, teacherKey) { return text.replace(/\{T\}/g, TEACHERS[teacherKey] || 'Emma'); }
+  function teacherText(text, teacherKey) { return text.replace(/\{T\}/g, (typeof HF !== 'undefined' && HF._tName) || TEACHERS[teacherKey] || 'Emma'); }
 
   function collectLines() {
     const tSet = new Set();

@@ -300,6 +300,7 @@
   }
 
   window.hf = {
+    web: true,
     version: async () => currentVersion,
     checkUpdate: async () => {
       try {

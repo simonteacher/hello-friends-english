@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const { Voice, SFX } = window.HFAudio;
-  const { Teacher, LOOKS } = window.HFTeacher;
+  const { Teacher, LOOKS, voiceOf } = window.HFTeacher;
   const { Buddy } = window.HFBuddy;
   const { ClassCtx, runStep, ABORT } = window.HFActivities;
   const S = window.HFStore;
@@ -41,7 +41,9 @@
 
   function applySettings() {
     const d = D(); if (!d) return;
-    Voice.teacher = d.settings.teacher || 'emma';
+    if (!LOOKS[d.settings.teacher]) d.settings.teacher = 'emma';
+    Voice.teacher = voiceOf(d.settings.teacher); // 목소리(emma/tom)
+    HF._tName = LOOKS[d.settings.teacher].name;   // 화면·대사에 나오는 이름
     Voice.userMul = +d.settings.speechMul || 1;
     Voice.setLevel(d.level);
     SFX.enabled = d.settings.sfx;
@@ -368,6 +370,25 @@
     if (ok) go(session && session.back ? session.back : 'home', session && session.backArg);
   };
   $('#btn-replay').onclick = () => { if (C && C.replayFn) { SFX.click(); C.replayFn().catch(() => {}); } };
+  // 수업 중 선생님 바꾸기
+  $('#btn-teacher').onclick = () => {
+    SFX.click();
+    const d = D();
+    let ov = $('#tswitch');
+    if (!ov) { ov = document.createElement('div'); ov.id = 'tswitch'; document.body.appendChild(ov); }
+    ov.innerHTML = `<div class="ts-box pop-in"><h3>어느 선생님이랑 공부할까요?</h3><div class="ts-grid">${Object.keys(LOOKS).map((k) => `<button class="ts-card ${k === d.settings.teacher ? 'on' : ''}" data-k="${k}"><div class="ts-svg"></div><b>${LOOKS[k].name}</b></button>`).join('')}</div><button class="btn-soft ts-close">닫기</button></div>`;
+    ov.classList.add('show');
+    $$('.ts-card', ov).forEach((b) => { new Teacher($('.ts-svg', b), b.dataset.k); b.onclick = () => {
+      SFX.click(); d.settings.teacher = b.dataset.k; d.settings.teacherChosen = true; S.save(); applySettings();
+      const look = LOOKS[d.settings.teacher];
+      if (classTeacher) { classTeacher.setKey(d.settings.teacher); classTeacher.pose('wave', 1800); }
+      if (homeTeacher) homeTeacher.setKey(d.settings.teacher);
+      $('#video-tag').textContent = `${look.name} 선생님 · ${look.from}`;
+      if (session) $('#call-name').textContent = `${look.name} 선생님 · ${session.title}`;
+      ov.classList.remove('show');
+    }; });
+    $('.ts-close', ov).onclick = () => ov.classList.remove('show');
+  };
   $('#btn-sub').onclick = () => { const d = D(); d.settings.koSub = !d.settings.koSub; S.save(); applySettings(); $('#btn-sub').classList.toggle('on', d.settings.koSub); };
 
   // ================= 끝났을 때 =================
@@ -398,7 +419,13 @@
     } else if (o.kind === 'review') { S.logActivity('review'); bonus = 10; xp = 20; res.title = '🔁 복습 완료!'; }
     else if (o.kind === 'words') { S.logActivity('words', o.wordCount || 0); bonus = 8; xp = 15; res.title = '🧠 단어 학습 완료!'; }
     else if (o.kind === 'sight') { S.logActivity('words', o.wordCount || 0); bonus = 8; xp = 15; res.title = '👀 사이트워드 완료!'; res.extra.push(`${ctx.stats.right}번 맞혔어요`); }
-    else if (o.kind === 'reading') {
+    else if (o.kind === 'reading' && ctx.stats.listened) {
+      const r = d.reads[o.ref] || { best: 0, times: 0 };
+      r.done = true; r.times++; r.listened = (r.listened || 0) + 1; r.last = S.today(); d.reads[o.ref] = r;
+      S.logActivity('reading'); bonus = 8; xp = 15; res.title = '🎧 이야기 듣기 완료!';
+      res.extra.push('끝까지 잘 들었어요');
+      res.stars = ctx.stats.wrong <= 1 ? 3 : 2;
+    } else if (o.kind === 'reading') {
       const avg = ctx.stats.reads[0] || 0;
       const r = d.reads[o.ref] || { best: 0, times: 0 };
       r.done = true; r.times++; r.best = Math.max(r.best, avg); r.last = S.today(); d.reads[o.ref] = r;

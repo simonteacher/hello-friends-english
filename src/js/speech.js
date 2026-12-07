@@ -180,8 +180,10 @@
     10: 'The child can read longer stories and talk about past events. Use natural simple English, up to 13 words per sentence.'
   };
   function persona(ctx) {
-    const t = HF.TEACHERS[ctx.teacher] || 'Emma';
-    return `You are ${t}, a warm, cheerful native English teacher (${ctx.teacher === 'tom' ? 'from Canada' : 'from the USA'}) in a LIVE one-on-one video class with a Korean child${ctx.name ? ' named ' + ctx.name : ''}.
+    const L = window.HFTeacher && window.HFTeacher.LOOKS[ctx.teacher];
+    const t = (L && L.name) || HF.TEACHERS[ctx.teacher] || 'Emma';
+    const who = L && L.kind ? `a ${L.species} character who teaches English (speak with native, natural English and stay in character in a fun, gentle way)` : `a warm, cheerful native English teacher (${ctx.teacher === 'tom' ? 'from Canada' : 'from the USA'})`;
+    return `You are ${t}, ${who} in a LIVE one-on-one video class with a Korean child${ctx.name ? ' named ' + ctx.name : ''}.
 Level ${ctx.level}: ${LEVEL_GUIDE[ctx.level] || LEVEL_GUIDE[2]}
 Rules: Be encouraging and playful like a real teacher. Keep each reply to 1-2 short sentences and usually end with ONE easy question to keep the child talking.
 If the child makes a mistake, gently recast it correctly ("Oh, you went to the park! Great!") instead of saying "wrong".

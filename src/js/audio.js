@@ -39,12 +39,14 @@
       const id = HF.lineId(vkey, full);
       o._text = full;
       if (this.manifest.has(id)) return this._playFile(`../assets/voices/${id}.mp3`, o);
+      // 단어 하나 누르기처럼 빨리 들려줘야 할 때: 태블릿은 기기 음성으로 바로
+      if (o.quick && window.hf && window.hf.web) return this._tts(full, o);
       if (window.hf && window.hf.ai && this.dynamic) return this._playDyn(full, vkey, o);
       return this._tts(full, o);
     },
     _cache: new Map(),
     // 단계별 말하기 속도 (음 높이는 그대로, 빠르기만 바꿈). 미리 만든 음성은 이미 8% 느리게 녹음돼 있어요.
-    SPEEDS: [0.8, 0.84, 0.87, 0.9, 0.93, 0.96, 0.99, 1.02, 1.05, 1.08],
+    SPEEDS: [0.7, 0.73, 0.76, 0.79, 0.82, 0.85, 0.88, 0.91, 0.94, 0.97],
     userMul: 1,
     setLevel(level) {
       const i = Math.max(1, Math.min(this.SPEEDS.length, level || 1)) - 1;

@@ -46,7 +46,7 @@
 
   function defaultData(level) {
     return {
-      settings: { teacher: 'emma', buddy: null, koSub: true, enSub: true, camera: true, mic: true, sfx: true, limit: 0, unlockAll: false, vision: true, handsFree: true },
+      settings: { teacher: 'emma', buddy: null, koSub: true, enSub: true, camera: true, mic: true, sfx: true, limit: 0, unlockAll: false, vision: true, handsFree: true, sttCheck: 'fast' },
       level: level || 1, placement: null, lv10: true,
       progress: {}, stickers: [], coins: 0, xp: 0, badges: [],
       owned: { buddies: ['dino', 'bunny', 'kitty'], items: [] },
