@@ -27,6 +27,7 @@
     findWord: ['Find this word!'],
     readStart: ["Let's read a book together! I read first, then you read."],
     readYou: ['Now you read it!'],
+    sayAll: ['Say all the words, from start to finish!'],
     readListen: ['Listen to the story. Tap any word you want to hear again!'],
     goodReading: ['Great reading!', 'Wonderful! You read it so well!', 'Beautiful reading!'],
     almost: ['Almost! Listen once more.'],

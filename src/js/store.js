@@ -46,7 +46,7 @@
 
   function defaultData(level) {
     return {
-      settings: { teacher: 'emma', buddy: null, koSub: true, enSub: true, camera: true, mic: true, sfx: true, limit: 0, unlockAll: false, vision: true, handsFree: true, sttCheck: 'fast' },
+      settings: { teacher: 'emma', buddy: null, koSub: true, enSub: true, camera: true, mic: true, sfx: true, limit: 0, unlockAll: false, vision: true, handsFree: true, sttCheck: 'auto', fontSize: 'big' },
       level: level || 1, placement: null, lv10: true,
       progress: {}, stickers: [], coins: 0, xp: 0, badges: [],
       owned: { buddies: ['dino', 'bunny', 'kitty'], items: [] },
@@ -119,6 +119,7 @@
     const def = defaultData();
     Object.keys(def).forEach((x) => { if (d[x] === undefined) d[x] = def[x]; });
     d.settings = Object.assign(def.settings, d.settings);
+    if (d.settings && d.settings.sttCheck === 'fast' && !d.settings.sttCheckSet) d.settings.sttCheck = 'auto'; // v2.5.0 기본값(빠르게) → 정확하게
     if (!d.lv10) { d.level = Math.min(10, Math.max(1, (d.level || 1) * 2 - 1)); d.lv10 = true; } // 5단계 → 10단계로 옮기기
     return d;
   }

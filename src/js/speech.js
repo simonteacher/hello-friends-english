@@ -64,7 +64,7 @@
         try { src.disconnect(); proc.disconnect(); mute.disconnect(); } catch (e) {}
         clearTimeout(to);
         const keep = heard ? chunks.slice(Math.max(0, startIdx - 3)) : [];
-        resolve({ heard, wav: heard && keep.length ? encodeWav(keep, a.sampleRate) : null, reason });
+        resolve({ heard, voicedMs: Math.round(voiced), wav: heard && keep.length ? encodeWav(keep, a.sampleRate) : null, reason });
       };
       const to = setTimeout(() => finish(heard ? 'heard' : 'timeout'), maxMs + (o.extendOnVoice ? 4000 : 0));
       if (o.cancelRef) o.cancelRef.cancel = () => finish('cancel');

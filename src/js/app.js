@@ -43,6 +43,8 @@
     const d = D(); if (!d) return;
     if (!LOOKS[d.settings.teacher]) d.settings.teacher = 'emma';
     Voice.teacher = voiceOf(d.settings.teacher); // 목소리(emma/tom)
+    const fs = d.settings.fontSize || 'big';
+    document.body.classList.remove('fs-normal', 'fs-big', 'fs-xl'); document.body.classList.add('fs-' + fs);
     HF._tName = LOOKS[d.settings.teacher].name;   // 화면·대사에 나오는 이름
     Voice.userMul = +d.settings.speechMul || 1;
     Voice.setLevel(d.level);

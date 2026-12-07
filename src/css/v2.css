@@ -458,3 +458,47 @@ body.no-ko .book-ko { display: none; }
 .read-mode { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; grid-column: 1 / -1; background: #fff; border-radius: 18px; padding: 10px 14px; box-shadow: 0 3px 0 #e8e1f6; margin-bottom: 4px; }
 .read-mode small { color: #8b7bb8; }
 .read-mode .read-count { margin-left: auto; font-weight: 700; color: #7a6aa8; }
+
+/* ===== v2.5.1 글씨 크기 (설정 → 글씨 크기) ===== */
+body { --fz: 1.2; }
+body.fs-normal { --fz: 1; }
+body.fs-big { --fz: 1.2; }
+body.fs-xl { --fz: 1.38; }
+.cap-en { font-size: calc(26px * var(--fz)); }
+.cap-ko { font-size: calc(18px * var(--fz)); }
+.book .book-text { font-size: calc(32px * var(--fz)); }
+.book-ko { font-size: calc(19px * var(--fz)); }
+.book-tip { font-size: calc(12px * var(--fz)); }
+.opt-label { font-size: calc(24px * var(--fz)); }
+.opt-big.mid { font-size: calc(46px * var(--fz)); }
+.show-word { font-size: calc(60px * var(--fz)); }
+.show-word.long { font-size: calc(38px * var(--fz)); }
+.bubble { font-size: calc(25px * var(--fz)); }
+.ft-chat .bubble { font-size: calc(22px * var(--fz)); }
+.chip { font-size: calc(17px * var(--fz)); }
+.li-card b { font-size: calc(22px * var(--fz)); }
+.li-card small { font-size: calc(15px * var(--fz)); }
+.li-note { font-size: calc(15px * var(--fz)); }
+.mic-label { font-size: calc(22px * var(--fz)); }
+.said-btn { font-size: calc(17px * var(--fz)); }
+.heard-text { font-size: calc(15px * var(--fz)); }
+.heard-words { font-size: calc(26px * var(--fz)); }
+.game-head { font-size: calc(24px * var(--fz)); }
+.game-head small { font-size: calc(15px * var(--fz)); }
+.ctl { font-size: calc(17px * var(--fz)); }
+.btile { font-size: calc(28px * var(--fz)); }
+.mcard { font-size: calc(28px * var(--fz)); }
+.ocard small { font-size: calc(13px * var(--fz)); }
+.fix-diff { font-size: calc(22px * var(--fz)); }
+.fix-ok { font-size: calc(18px * var(--fz)); }
+.fix-why { font-size: calc(15px * var(--fz)); }
+.sight-sent { font-size: calc(32px * var(--fz)); }
+.genre { font-size: calc(11px * var(--fz)); }
+.ai-cat small { font-size: calc(11px * var(--fz)); }
+.p-row small { font-size: calc(13px * var(--fz)); }
+.big-btn b { font-size: calc(1em * (0.85 + 0.15 * var(--fz))); }
+.ft-input { font-size: calc(18px * var(--fz)); }
+.read-mode small { font-size: calc(13px * var(--fz)); }
+.read-mode b, .read-mode .seg button { font-size: calc(15px * var(--fz)); }
+.book-title { font-size: calc(17px * var(--fz)); }
+.book-tip { max-width: 34%; text-align: right; }

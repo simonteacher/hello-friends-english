@@ -99,17 +99,27 @@
       this.ui.pip.classList.remove('listening');
       this.check();
       let text = null;
-      // 빠르게(기본): 목소리만 확인하고 바로 넘어가요 · 정확하게: AI 음성인식으로 채점
-      const useAI = S.AI.sttReady && (opt.ai || this.opts.sttCheck === 'ai');
+      // 자동(기본)·정확하게: AI 음성인식으로 무슨 말을 했는지 확인 · 빠르게: 목소리 길이만 확인
+      const mode = this.opts.sttCheck || 'auto';
+      const useAI = S.AI.sttReady && (opt.ai || mode !== 'fast');
+      const nWords = opt.hint ? String(opt.hint).trim().split(/\s+/).length : 0;
+      if (cap.heard && !(cap.wav && useAI) && nWords) {
+        // 음성인식 없이: 문장 길이만큼 말했는지 확인 (짧은 소리 한 번으로는 통과 안 돼요)
+        const need = Math.max(opt.short ? 100 : 250, nWords * 330 * 0.4);
+        if ((cap.voicedMs || 0) < need) return { r: 'short', text: null };
+      }
       if (cap.heard && cap.wav && useAI) {
         if (label) label.textContent = '듣고 있어요…';
         this.ui.teacher.pose('think');
-        text = await S.transcribe(cap.wav, opt.hint);
+        // 한두 단어일 때만 '이 단어 연습 중'이라고 알려 줘요 (문장은 알려 주면 틀려도 맞게 적을 수 있어서)
+        text = await S.transcribe(cap.wav, nWords && nWords <= 2 ? opt.hint : '');
         // 음성인식이 아무것도 못 적으면 '틀림'이 아니라 '알아듣지 못함'
         if (text !== null && !String(text).replace(/[^a-z0-9]/gi, '')) text = null;
         this.ui.teacher.pose('idle');
         this.check();
       }
+      // 마이크가 있는데 아무 말 없이 '말했어요'만 누르면 칭찬하지 않아요 (마이크가 없을 때만 통과)
+      if (!cap.heard && cap.reason === 'button' && this.mic) return { r: 'skip', text: null };
       return { r: cap.heard ? 'heard' : cap.reason, text };
     }
   }
@@ -147,7 +157,7 @@
       if (r.text !== null && r.text !== undefined && !isLetter) {
         const cmp = window.HFSpeech.compare(st.target, r.text);
         slot().innerHTML = heardHTML(cmp, r.text);
-        if (cmp.score >= 0.6) { C.stats.right++; C.hooks.result(st.target, true); await C.praise(cmp.score === 1 ? 2 : 1); return; }
+        if (cmp.score >= (cmp.words.length >= 3 ? 0.75 : 0.6)) { C.stats.right++; C.hooks.result(st.target, true); await C.praise(cmp.score === 1 ? 2 : 1); return; }
         if (attempt === 0) { SFX.wrong(); await C.say(HF.PHRASES.almost[0], { anim: 'nod' }); await C.say(st.say, { caption: st.target, ko: st.ko }); continue; }
         C.hooks.result(st.target, false);
         await C.say(rnd(HF.PHRASES.goodTry), { anim: 'nod' });
@@ -158,6 +168,13 @@
         C.stats.right++; C.hooks.result(st.target, true);
         await C.praise();
         return;
+      }
+      if (r.r === 'short') {
+        slot().innerHTML = '<div class="mic-zone pop-in">🙂 끝까지 다 말해 봐요!</div>';
+        SFX.wrong();
+        if (attempt === 0) { await C.say(HF.PHRASES.sayAll[0], { anim: 'nod', ko: '처음부터 끝까지 다 말해 봐요!' }); await C.say(st.say, { caption: st.target, ko: st.ko }); continue; }
+        C.hooks.result(st.target, false);
+        break;
       }
       slot().innerHTML = '';
       if (attempt === 0) {
@@ -727,6 +744,10 @@
         } else if (r.r === 'heard' || r.r === 'button') {
           spans.forEach((s) => s.classList.add('ok'));
           best = 1; await C.praise(2); break;
+        } else if (r.r === 'short') {
+          C.ui.board.querySelector('.read-slot').innerHTML = '<div class="heard-text">🙂 문장을 끝까지 읽어 봐요!</div>';
+          SFX.wrong();
+          if (attempt === 0) { await C.say(HF.PHRASES.sayAll[0], { anim: 'nod', ko: '처음부터 끝까지 다 읽어 봐요!' }); await ctl.read(); }
         } else if (attempt === 0) {
           await C.say(rnd(HF.PHRASES.together), { anim: 'nod' }); await ctl.read();
         }
