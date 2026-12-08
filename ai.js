@@ -135,10 +135,45 @@ async function jfetch(url, opts, timeout = 45000) {
 // ------------------------------- 대화 -------------------------------
 const think = (model, max) => (/gemini-3/i.test(model) ? { thinkingConfig: { thinkingLevel: max > 1000 ? 'low' : 'minimal' } } : {});
 // 무료 등급에서 잠깐 '요청이 많아요(429)'가 나면 몇 초 쉬었다가 한 번 더
+// Groq 무료 등급은 대화 AI마다 1분 한도(토큰·횟수)가 따로 있어요.
+// 한도에 걸리면 기다리지 않고 바로 다음 AI로 넘어가고, 걸린 AI는 알려 준 시간만큼 쉬게 해요.
+const GROQ_CHAIN = ['openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+const groqCool = {};
+const groqWaitMs = (msg) => { const m = /try again in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/i.exec(msg); return m ? (((+m[1] || 0) * 3600) + ((+m[2] || 0) * 60) + (+m[3] || 0)) * 1000 + 300 : 20000; };
+async function groqChat(first, sys, messages, max, json, tmo) {
+  const chain = [first].concat(GROQ_CHAIN.filter((x) => x !== first));
+  let last = null;
+  for (const model of chain) {
+    if (groqCool[model] && groqCool[model] > Date.now()) continue;
+    const reason = /gpt-oss|qwen/i.test(model);
+    // 요청 크기를 한도 안으로 (예전엔 최대 9,000토큰을 요청해서 8,000 한도에 바로 거절됐어요)
+    const body = { model, messages: [{ role: 'system', content: sys }].concat(messages), max_completion_tokens: Math.min(reason ? 5000 : 3500, Math.max(Math.round(max * (reason ? 1.5 : 1.2)), reason ? 700 : 400)) };
+    if (reason) body.reasoning_effort = 'low';
+    if (json) body.response_format = { type: 'json_object' };
+    try {
+      const j = await jfetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('groq') }, body: JSON.stringify(body) }, tmo);
+      const out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+      if (!out.trim()) throw new Error('Groq가 빈 답을 보냈어요');
+      return out;
+    } catch (e) {
+      last = e;
+      const m = String(e.message || e);
+      if (/^(401|403)\b/.test(m)) throw e;
+      if (/^(413|429)\b|rate.?limit|too large|tokens per|requests per/i.test(m)) {
+        groqCool[model] = Date.now() + Math.min(groqWaitMs(m), /per day|\bRPD\b|\bTPD\b/i.test(m) ? 3600000 : 120000);
+        continue;
+      }
+      if (/^(400|404|5\d\d)\b|빈 답|json/i.test(m)) continue; // 형식 오류·모델 문제 → 다음 AI
+      throw e;
+    }
+  }
+  throw last || new Error('429 Groq 사용량이 잠깐 다 찼어요');
+}
+
 async function retry429(fn) {
   try { return await fn(); } catch (e) {
     if (!/^429\b/.test(String(e.message))) throw e;
-    const sec = Math.min(8, Math.max(2, +((String(e.message).match(/retry in ([\d.]+)s/i) || [])[1] || 3)));
+    const sec = Math.min(8, Math.max(1, +((String(e.message).match(/(?:retry|try again) in ([\d.]+)s/i) || [])[1] || 3)));
     await new Promise((r) => setTimeout(r, sec * 1000));
     return fn();
   }
@@ -162,14 +197,8 @@ async function chatWith(p, req) {
     }, tmo);
     out = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '';
   } else if (p === 'groq') {
-    // Groq: OpenAI와 같은 방식 (무료 등급, 학습에 안 씀)
-    const body = { model: m.groqChat, messages: [{ role: 'system', content: sys }, ...req.messages.map((x) => ({ role: x.role, content: msgText(x.content) }))], max_completion_tokens: Math.max(max * 3, 1500) };
-    if (/gpt-oss|qwen/i.test(m.groqChat)) body.reasoning_effort = 'low';
-    if (req.json) body.response_format = { type: 'json_object' };
-    const j = await jfetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key('groq') }, body: JSON.stringify(body)
-    }, tmo);
-    out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    // Groq: OpenAI와 같은 방식 (무료 등급, 학습에 안 씀) · 한도에 걸리면 다른 Groq AI로
+    out = await groqChat(m.groqChat, sys, req.messages.map((x) => ({ role: x.role, content: msgText(x.content) })), max, req.json, tmo);
   } else if (p === 'gemini') {
     const body = {
       systemInstruction: { parts: [{ text: sys }] },
@@ -198,7 +227,7 @@ async function chatWith(p, req) {
 const NAMES_KO = { openai: 'OpenAI', anthropic: 'Claude', groq: 'Groq', gemini: 'Gemini' };
 const badKey = {};
 const isAuthErr = (e) => /^(401|403)\b|invalid.{0,20}key|api.?key not valid|authenticat|permission/i.test(String(e && e.message));
-const isTempErr = (e) => /^(408|429|5\d\d)\b|연결 실패|빈 답|abort|failed to fetch|fetch failed|network|timed? ?out/i.test(String(e && e.message));
+const isTempErr = (e) => /^(408|413|429|5\d\d)\b|연결 실패|빈 답|abort|failed to fetch|fetch failed|network|timed? ?out/i.test(String(e && e.message));
 function chatCandidates() {
   const c = load();
   if (c.chatProvider !== 'auto') return key(c.chatProvider) ? [c.chatProvider] : [];
