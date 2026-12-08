@@ -29,8 +29,11 @@
     const ratio = inRate / outRate;
     const n = Math.floor(all.length / ratio);
     const pcm = new Int16Array(n);
+    // 멀리서 작게 말한 목소리는 크게 키워서 음성인식이 잘 알아듣게 해요 (최대 6배)
+    let peak = 0; for (let i = 0; i < n; i++) { const a = Math.abs(all[Math.floor(i * ratio)]); if (a > peak) peak = a; }
+    const gain = peak > 0.001 ? Math.min(6, Math.max(1, 0.8 / peak)) : 1;
     for (let i = 0; i < n; i++) {
-      const s = Math.max(-1, Math.min(1, all[Math.floor(i * ratio)]));
+      const s = Math.max(-1, Math.min(1, all[Math.floor(i * ratio)] * gain));
       pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
     }
     const buf = new ArrayBuffer(44 + pcm.byteLength);
@@ -47,6 +50,10 @@
    * 아이가 말할 때까지 듣고, 말이 끝나면 멈춤.
    * @returns {Promise<{heard:boolean, wav:Uint8Array|null, reason:string}>}
    */
+  // 마이크 감도: 보통(예전) · 높게(기본) · 아주 높게 — 숫자가 작을수록 작은 소리도 목소리로 알아들어요
+  const MIC = { normal: { floor: 0.018, mult: 2.6 }, high: { floor: 0.009, mult: 2.1 }, max: { floor: 0.005, mult: 1.7 } };
+  let micSens = 'high';
+  function setMicSens(k) { if (MIC[k]) micSens = k; }
   function capture(stream, o = {}) {
     const maxMs = o.maxMs || 6000;
     return new Promise((resolve) => {
@@ -76,8 +83,11 @@
         const rms = Math.sqrt(s / d.length);
         const now = performance.now();
         const dt = (d.length / a.sampleRate) * 1000;
+        const M = MIC[micSens] || MIC.high;
         if (now - t0 < 300) { base = (base * baseN + rms) / (baseN + 1); baseN++; }
-        const th = Math.max(0.018, base * 2.6);
+        const th = Math.max(M.floor, base * M.mult);
+        // 주변 소리 크기를 계속 다시 재요 (처음에 선생님 목소리가 섞여 기준이 높아져도 금방 내려와요)
+        if (now - t0 >= 300 && rms < th) base += (rms - base) * (rms < base ? 0.3 : 0.03);
         o.onLevel && o.onLevel(Math.min(1, rms / (th * 2.5)), heard);
         if (now - t0 > 300 && rms > th) {
           if (!voiced) startIdx = chunks.length - 1;
@@ -109,9 +119,37 @@
     ['go', 'goh'], ['do', 'doo', 'dew', 'due'], ['who', 'hoo'], ['not', 'knot'], ['some', 'sum'], ['which', 'witch'], ['wish', 'which'], ['made', 'maid']
   ].forEach((g) => g.forEach((w) => { if (!SAME[w]) SAME[w] = g[0]; }));
   const canon = (w) => { const x = String(w).replace(/'/g, ''); return SAME[x] || (NUM[x] || x); };
+  // 발음 판정: 너그럽게 · 보통(기본) · 엄격하게
+  const JUDGE = { easy: { pass: 0.55, short: 0.5, soft: 2 }, normal: { pass: 0.65, short: 0.6, soft: 1 }, strict: { pass: 0.75, short: 0.6, soft: 0 } };
+  let judge = 'normal';
+  function setJudge(k) { if (JUDGE[k]) judge = k; }
+  /** 몇 점 이상이면 통과인지 (문장은 단어 수에 따라) */
+  function passScore(nWords, kind) {
+    const J = JUDGE[judge] || JUDGE.normal;
+    if (kind === 'read') return Math.min(J.pass, 0.7);
+    return nWords >= 3 ? J.pass : J.short;
+  }
+  const passed = (cmp, kind) => cmp.score >= passScore(cmp.words.filter((x) => norm(x.w)[0]).length, kind);
+  // 한국 아이들이 자주 헷갈리는 소리(r/l, b/v, p/f, th, z/s)와 끝소리(s, es)는 보통 판정에서 맞게 봐요
+  const sound = (w) => w.replace(/ph/g, 'f').replace(/th/g, 't').replace(/dh/g, 'd').replace(/ck|q/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k')
+    .replace(/v/g, 'b').replace(/f/g, 'p').replace(/z/g, 's').replace(/l/g, 'r').replace(/(.)\1+/g, '$1').replace(/(es|s)$/, '');
+  function editDist(a, b) {
+    const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return dp[a.length][b.length];
+  }
+  const LIGHT = new Set(['a', 'an', 'the', 'is', 'am', 'are', 'was', 'to', 'of', 'in', 'on', 'at', 'it', 'and', 'i', 'my', 'do', 'be', 'so', 'or', 'for', 'with', 'this', 'that', 'its']);
   function similar(a, b) {
     a = canon(a); b = canon(b);
     if (a === b) return true;
+    const soft = (JUDGE[judge] || JUDGE.normal).soft;
+    if (soft >= 1 && a.length >= 2 && b.length >= 2) {
+      const sa = sound(a), sb = sound(b);
+      if (sa && sa === sb) return true;
+      if (a.length >= 7 && sa.length >= 4 && editDist(sa, sb) <= 2) return true;
+    }
+    if (soft >= 2 && a.length >= 4 && b.length >= 3 && a.startsWith(b) && b.length >= a.length * 0.6) return true; // 끝소리를 흐려도 (elephan → elephant)
     if (Math.abs(a.length - b.length) > 2) return false;
     // 편집 거리 1 이하(짧은 단어) / 2 이하(긴 단어)면 비슷하다고 봄
     const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -129,11 +167,16 @@
       if (!n) return { w, ok: true };
       for (let k = j; k < Math.min(sw.length, j + 4); k++) {
         if (similar(n, sw[k])) { j = k + 1; return { w, ok: true }; }
+        // 음성인식이 한 단어를 둘로 적어도 (ice cream ↔ icecream, sun flower ↔ sunflower)
+        if (k + 1 < sw.length && n.length >= 5 && similar(n, sw[k] + sw[k + 1])) { j = k + 2; return { w, ok: true }; }
       }
       return { w, ok: false };
     });
     const real = words.filter((x) => norm(x.w)[0]);
-    const score = real.length ? real.filter((x) => x.ok).length / real.length : 1;
+    // 작은 말(a, the, is…)은 반만 계산해요 → 핵심 단어를 빼먹으면 통과 못 하고, 작은 말 하나 흐린 건 괜찮아요
+    const wt = (x) => (LIGHT.has(canon(norm(x.w)[0])) ? 0.5 : 1);
+    const all = real.reduce((t, x) => t + wt(x), 0);
+    const score = all ? real.filter((x) => x.ok).reduce((t, x) => t + wt(x), 0) / all : 1;
     return { words, score };
   }
 
@@ -477,5 +520,5 @@ Return JSON: {"suggestions": ["3 short things the child could say next, at their
     }
   }
 
-  window.HFSpeech = { AI, capture, transcribe, compare, talkReply, makeLesson, reviewSentences, analyze, validateLesson, motionWatch, coach, Realtime, persona, diffWords, diffHTML, makeCatLesson };
+  window.HFSpeech = { AI, capture, transcribe, compare, passScore, passed, setJudge, setMicSens, talkReply, makeLesson, reviewSentences, analyze, validateLesson, motionWatch, coach, Realtime, persona, diffWords, diffHTML, makeCatLesson };
 })();

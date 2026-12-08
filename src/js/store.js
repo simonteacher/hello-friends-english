@@ -117,7 +117,9 @@
     const d = db.data[k];
     const def = defaultData();
     Object.keys(def).forEach((x) => { if (d[x] === undefined) d[x] = def[x]; });
-    d.settings = Object.assign(def.settings, d.settings);
+    // 설정 객체를 새로 바꾸지 않고 빠진 값만 채워요 (바꾸면 설정 화면에서 두 번째로 바꾼 값이 저장되지 않았어요)
+    if (!d.settings || typeof d.settings !== 'object') d.settings = def.settings;
+    Object.keys(def.settings).forEach((x) => { if (d.settings[x] === undefined) d.settings[x] = def.settings[x]; });
     if (d.settings && d.settings.sttCheck === 'fast' && !d.settings.sttCheckSet) d.settings.sttCheck = 'auto'; // v2.5.0 기본값(빠르게) → 정확하게
     // v2.7.0 프리토킹 기능 삭제 → 저장된 학습 플랜에서 프리토킹을 단어 학습으로 바꿔요
     if (d.plan && d.plan.days) Object.keys(d.plan.days).forEach((k) => {

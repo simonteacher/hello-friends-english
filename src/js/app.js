@@ -49,6 +49,7 @@
     Voice.userMul = +d.settings.speechMul || 1; Voice.fixedRate = d.settings.speechMode === 'fixed' ? (+d.settings.speechFixed || 0.8) : 0;
     Voice.setLevel(d.level);
     SFX.enabled = d.settings.sfx;
+    if (window.HFSpeech) { window.HFSpeech.setMicSens(d.settings.micSens || 'high'); window.HFSpeech.setJudge(d.settings.judge || 'normal'); }
     document.body.classList.toggle('no-ko', !d.settings.koSub);
     document.body.classList.toggle('no-en', !d.settings.enSub);
   }
@@ -283,7 +284,7 @@
       if (s.camera && st.getVideoTracks().length) { $('#cam').srcObject = st; pip.classList.add('has-cam'); }
       return st;
     } catch (e) {
-      if (s.camera && s.mic) { try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e2) {} }
+      if (s.camera && s.mic) { try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e2) {} }
       return null;
     }
   }
@@ -431,6 +432,15 @@
       res.stars = sp.right === sp.total ? 3 : sp.right >= sp.total * 0.7 ? 2 : 1;
     }
     else if (o.kind === 'sight') { S.logActivity('words', o.wordCount || 0); bonus = 8; xp = 15; res.title = '👀 사이트워드 완료!'; res.extra.push(`${ctx.stats.right}번 맞혔어요`); }
+    else if (o.kind === 'reading' && ctx.stats.selfRead) {
+      const sr = ctx.stats.selfRead;
+      const r = d.reads[o.ref] || { best: 0, times: 0 };
+      r.done = true; r.times++; r.self = (r.self || 0) + 1; if (sr.avg != null) r.best = Math.max(r.best, sr.avg); r.last = S.today(); d.reads[o.ref] = r;
+      S.logActivity('reading'); bonus = 12; xp = 25; res.title = '📚 스스로 읽기 완료!';
+      res.extra.push(sr.asked ? `모르는 단어 ${sr.asked}개를 눌러 봤어요 (복습에 넣었어요)` : '모르는 단어 없이 읽었어요!');
+      if (sr.avg != null) res.extra.push(`확인받은 쪽 평균 ${Math.round(sr.avg * 100)}점`);
+      res.stars = sr.asked <= 2 ? 3 : sr.asked <= 6 ? 2 : 1;
+    }
     else if (o.kind === 'reading' && ctx.stats.listened) {
       const r = d.reads[o.ref] || { best: 0, times: 0 };
       r.done = true; r.times++; r.listened = (r.listened || 0) + 1; r.last = S.today(); d.reads[o.ref] = r;

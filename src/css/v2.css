@@ -539,3 +539,11 @@ body.fs-xl { --fz: 1.38; }
 .speed-fixed input[type=range] { flex: 1; min-width: 220px; accent-color: #8b5cf6; height: 28px; }
 .speed-fixed b { font-size: 22px; color: #6b3fd6; min-width: 64px; text-align: center; }
 .speed-fixed .sp-help { flex-basis: 100%; color: #8b7bb8; font-size: 12px; line-height: 1.5; }
+
+/* v2.8.0 📚 스스로 읽기 */
+.book-ko.hide-ko { display: none; }
+.book-text span.asked { text-decoration: underline dotted #f59f00 3px; text-underline-offset: 6px; }
+.self-words { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; max-width: 90%; }
+.self-words b { width: 100%; text-align: center; color: #6b5a8e; font-size: calc(18px * var(--fz)); }
+.self-words .chip { font-size: calc(20px * var(--fz)); padding: 6px 14px; border-radius: 999px; border: 2px solid #ffd43b; background: #fff9db; color: #5f3dc4; font-weight: 700; cursor: pointer; }
+.book-nav .bn-check { background: #e7f5ff; border-color: #74c0fc; }

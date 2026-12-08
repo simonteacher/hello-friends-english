@@ -157,7 +157,7 @@
       if (r.text !== null && r.text !== undefined && !isLetter) {
         const cmp = window.HFSpeech.compare(st.target, r.text);
         slot().innerHTML = heardHTML(cmp, r.text);
-        if (cmp.score >= (cmp.words.length >= 3 ? 0.75 : 0.6)) { C.stats.right++; C.hooks.result(st.target, true); await C.praise(cmp.score === 1 ? 2 : 1); return; }
+        if (window.HFSpeech.passed(cmp)) { C.stats.right++; C.hooks.result(st.target, true); await C.praise(cmp.score === 1 ? 2 : 1); return; }
         if (attempt === 0) { SFX.wrong(); await C.say(HF.PHRASES.almost[0], { anim: 'nod' }); await C.say(st.say, { caption: st.target, ko: st.ko }); continue; }
         C.hooks.result(st.target, false);
         await C.say(rnd(HF.PHRASES.goodTry), { anim: 'nod' });
@@ -470,7 +470,7 @@
     let ok = r.r === 'heard' || r.r === 'button';
     if (r.text !== null && r.text !== undefined && st.word.length > 1) {
       const cmp = window.HFSpeech.compare(st.word, r.text);
-      slot().innerHTML = heardHTML(cmp, r.text); ok = cmp.score >= 0.6;
+      slot().innerHTML = heardHTML(cmp, r.text); ok = window.HFSpeech.passed(cmp);
     } else slot().innerHTML = ok ? '<div class="mic-zone done pop-in">⭐ 잘 읽었어요! ⭐</div>' : '';
     C.hooks.result(st.word, ok);
     if (ok) { C.stats.right++; await C.praise(1); await C.say(st.say, { caption: st.word, ko: st.ko }); }
@@ -718,16 +718,19 @@
     const n = st.pages.length;
     const pageHTML = (p, i) => {
       const words = p.text.split(' ');
-      return `<div class="book page-in"><div class="book-title">📖 ${esc(st.title)} ${mode === 'listen' ? '<span class="book-mode">🎧 쭉 읽어주기</span>' : ''}</div><div class="book-pic">${p.emoji}</div>
+      return `<div class="book page-in"><div class="book-title">📖 ${esc(st.title)} ${mode === 'listen' ? '<span class="book-mode">🎧 쭉 읽어주기</span>' : mode === 'self' ? '<span class="book-mode">📚 스스로 읽기</span>' : ''}</div><div class="book-pic">${p.emoji}</div>
         <div class="book-text">${words.map((w, j) => `<span data-j="${j}">${esc(w)}</span>`).join(' ')} <button class="book-say" title="문장 다시 듣기">🔊</button></div>
-        ${p.ko ? `<div class="book-ko">${esc(p.ko)}</div>` : ''}
+        ${p.ko ? `<div class="book-ko ${mode === 'self' && !selfKo ? 'hide-ko' : ''}">${esc(p.ko)}</div>` : ''}
         <div class="mic-slot read-slot"></div>
-        <div class="book-nav">${mode === 'listen'
+        <div class="book-nav">${mode === 'self'
+          ? `<button class="btn-soft bn-prev" ${i === 0 ? 'disabled' : ''}>◀ 이전</button>${p.ko ? `<button class="btn-soft bn-ko">${selfKo ? '🙈 뜻 숨기기' : '🇰🇷 뜻 보기'}</button>` : ''}${C.mic ? '<button class="btn-soft bn-check">🎤 읽고 확인받기</button>' : ''}<button class="btn-soft bn-next">${i === n - 1 ? '다 읽었어요 ✔' : '다음 ▶'}</button>`
+          : mode === 'listen'
           ? `<button class="btn-soft bn-prev" ${i === 0 ? 'disabled' : ''}>◀ 이전</button><button class="btn-soft bn-play">⏸ 멈춤</button><button class="btn-soft bn-next">다음 ▶</button>`
           : '<button class="btn-soft page-skip">다음 ▶</button>'}</div>
         <div class="book-page">${i + 1} / ${n}</div>
-        <div class="book-tip">👆 모르는 단어를 누르면 다시 읽어 줘요</div></div>`;
+        <div class="book-tip">${mode === 'self' ? '👆 모르는 단어만 눌러 보세요 · 🔊 문장 전체 듣기' : '👆 모르는 단어를 누르면 다시 읽어 줘요'}</div></div>`;
     };
+    let selfKo = false;
     // 한 쪽을 화면에 보여 주고, 읽기·누르기를 연결
     const showPage = (i) => {
       const p = st.pages[i];
@@ -742,9 +745,9 @@
         if (ctl.busyMic) return;
         const w = sp.textContent.replace(/[^A-Za-z0-9'’-]/g, '');
         if (!w) return;
-        ctl.tapped = true; ctl.onTap && ctl.onTap();
+        ctl.tapped = true; ctl.onTap && ctl.onTap(w);
         Voice.stop();
-        spans.forEach((x) => x.classList.remove('tap')); sp.classList.add('tap');
+        spans.forEach((x) => x.classList.remove('tap')); sp.classList.add('tap', 'asked');
         C.ui.caption(w, '');
         await Voice.speak(w, { quick: true, onLevel: (v) => C.ui.teacher.setMouth(v) }).catch(() => {});
         C.ui.teacher.setMouth(0);
@@ -753,6 +756,69 @@
       C.ui.board.querySelector('.book-say').onclick = () => { if (ctl.busyMic) return; ctl.tapped = true; ctl.onTap && ctl.onTap(); Voice.stop(); SFX.click(); setTimeout(() => ctl.read().catch(() => {}), 60); };
       return { p, spans, ctl };
     };
+
+    if (mode === 'self') {
+      // 📚 스스로 읽기: 선생님은 먼저 읽지 않아요. 아이가 혼자 읽다가 모르는 단어만 눌러서 들어요.
+      await C.say(HF.PHRASES.readSelf[0], { ko: '혼자 읽어 봐요. 모르는 단어는 눌러 보세요!', anim: 'wave' });
+      const asked = new Map(); const best = new Array(n).fill(null);
+      let i = 0;
+      while (i < n) {
+        C.check();
+        const { p, spans, ctl } = showPage(i);
+        C.replayFn = null; C.ui.caption('', '');
+        ctl.onTap = (w) => { if (w) { const k = w.toLowerCase(); asked.set(k, (asked.get(k) || 0) + 1); } };
+        const slot = C.ui.board.querySelector('.read-slot');
+        const navBtns = () => [...C.ui.board.querySelectorAll('.book-nav button')];
+        const doCheck = async () => {
+          navBtns().forEach((b) => (b.disabled = true));
+          spans.forEach((x) => x.classList.remove('ok', 'miss'));
+          slot.innerHTML = MIC_UI.replace('따라 말해요!', '소리 내어 읽어요!');
+          C.ui.teacher.pose('listen'); SFX.listenStart(); ctl.busyMic = true;
+          const r = await C.listen(Math.min(12000, 4000 + p.text.length * 120), { hint: p.text });
+          ctl.busyMic = false; C.ui.teacher.pose('idle'); slot.innerHTML = '';
+          if (r.text != null) {
+            const cmp = window.HFSpeech.compare(p.text, r.text);
+            spans.forEach((x, j) => x.classList.add(cmp.words[j] && cmp.words[j].ok ? 'ok' : 'miss'));
+            slot.innerHTML = `<div class="heard-text">🎧 “${esc(r.text)}” · ${Math.round(cmp.score * 100)}점</div>`;
+            best[i] = Math.max(best[i] || 0, cmp.score);
+            if (window.HFSpeech.passed(cmp, 'read')) await C.praise(cmp.score === 1 ? 2 : 1);
+            else { SFX.wrong(); await C.say(HF.PHRASES.almost[0], { anim: 'nod', ko: '빨간 단어를 눌러서 들어 보고 다시 해 봐요!' }); }
+          } else if (r.r === 'heard' || r.r === 'button') {
+            spans.forEach((x) => x.classList.add('ok')); best[i] = Math.max(best[i] || 0, 1); await C.praise(1);
+          } else if (r.r === 'short') {
+            slot.innerHTML = '<div class="heard-text">🙂 문장을 끝까지 읽어 봐요!</div>';
+          } else {
+            slot.innerHTML = '<div class="heard-text">🙂 소리가 잘 안 들렸어요. 조금 더 크게 다시 해 봐요!</div>';
+          }
+          navBtns().forEach((b) => (b.disabled = b.classList.contains('bn-prev') && i === 0));
+        };
+        const action = await new Promise((resolve, reject) => {
+          let done = false;
+          const go = (a) => { if (done) return; done = true; Voice.stop(); resolve(a); };
+          C._rejectWait = () => reject(ABORT);
+          C.ui.board.querySelector('.bn-next').onclick = () => { if (ctl.busyMic) return; SFX.click(); go('next'); };
+          C.ui.board.querySelector('.bn-prev').onclick = () => { if (ctl.busyMic) return; SFX.click(); go('prev'); };
+          const ko = C.ui.board.querySelector('.bn-ko');
+          if (ko) ko.onclick = () => { SFX.click(); selfKo = !selfKo; const el = C.ui.board.querySelector('.book-ko'); el && el.classList.toggle('hide-ko', !selfKo); ko.textContent = selfKo ? '🙈 뜻 숨기기' : '🇰🇷 뜻 보기'; };
+          const ck = C.ui.board.querySelector('.bn-check');
+          if (ck) ck.onclick = () => { if (ctl.busyMic) return; SFX.click(); Voice.stop(); doCheck().catch((e) => { if (e === ABORT) reject(e); }); };
+        });
+        i = action === 'prev' ? Math.max(0, i - 1) : i + 1;
+      }
+      // 눌러 본 단어 → 아는 단어 목록에 있으면 복습에 넣어요
+      const words = [...asked.keys()];
+      try { words.forEach((w) => { if (window.HFStore && window.HFStore.wordInfo(w)) { window.HFStore.addWord(w); window.HFStore.wordResult(w, false); } }); } catch (e) {}
+      const checked = best.filter((x) => x !== null);
+      C.stats.selfRead = { asked: words.length, checked: checked.length, avg: checked.length ? checked.reduce((a, b) => a + b, 0) / checked.length : null };
+      C.setBoard(`<div class="book page-in"><div class="book-pic">🏆</div><div class="book-text end">The End</div>
+        <div class="heard-text">📚 혼자 끝까지 읽었어요!${checked.length ? ` · 확인받은 쪽 ${checked.length}개 평균 ${Math.round(C.stats.selfRead.avg * 100)}점` : ''}</div>
+        ${words.length ? `<div class="self-words"><b>눌러 본 단어 ${words.length}개</b> ${words.map((w) => `<button class="chip">${esc(w)}</button>`).join('')}</div>` : '<div class="heard-text">모르는 단어 없이 읽었어요! 👏</div>'}</div>`);
+      C.ui.board.querySelectorAll('.self-words .chip').forEach((b) => (b.onclick = () => { SFX.click(); Voice.stop(); Voice.speak(b.textContent, { quick: true }).catch(() => {}); }));
+      SFX.fanfare(); C.ui.teacher.pose('cheer', 1500); C.ui.buddy && C.ui.buddy.cheer();
+      await C.say(HF.PHRASES.selfDone[0], { ko: '혼자서 책 한 권을 다 읽었어요!' });
+      await C.wait(words.length ? 2500 : 600);
+      return;
+    }
 
     if (mode === 'listen') {
       await C.say(HF.PHRASES.readListen[0], { ko: '선생님이 끝까지 읽어 줄게요. 모르는 단어는 눌러 봐요!', anim: 'wave' });
@@ -816,7 +882,7 @@
           spans.forEach((s, j) => s.classList.add(cmp.words[j] && cmp.words[j].ok ? 'ok' : 'miss'));
           C.ui.board.querySelector('.read-slot').innerHTML = `<div class="heard-text">🎧 “${esc(r.text)}” · ${Math.round(cmp.score * 100)}점</div>`;
           best = Math.max(best, cmp.score);
-          if (cmp.score >= 0.7) { await C.praise(cmp.score === 1 ? 3 : 2); break; }
+          if (window.HFSpeech.passed(cmp, 'read')) { await C.praise(cmp.score === 1 ? 3 : 2); break; }
           if (attempt === 0) { SFX.wrong(); await C.say(HF.PHRASES.almost[0], { anim: 'nod' }); await ctl.read(); continue; }
           await C.say(rnd(HF.PHRASES.goodTry), { anim: 'nod' });
         } else if (r.r === 'heard' || r.r === 'button') {
@@ -888,7 +954,7 @@
           const r = await C.listen(fixed.length > 14 ? 7500 : 5500, { hint: fixed, ai: true });
           C.ui.teacher.pose('idle');
           let ok = r.r === 'heard' || r.r === 'button', score = ok ? 1 : 0;
-          if (r.text) { const cmp = S.compare(fixed, r.text); score = cmp.score; ok = cmp.score >= 0.7; slot.innerHTML = heardHTML(cmp, r.text); }
+          if (r.text) { const cmp = S.compare(fixed, r.text); score = cmp.score; ok = S.passed(cmp); slot.innerHTML = heardHTML(cmp, r.text); }
           else slot.innerHTML = '';
           if (ok) {
             window.HFStore && window.HFStore.mistakeResult(fixed, true);

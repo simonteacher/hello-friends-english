@@ -32,6 +32,8 @@
     speedPerfect: ['Wow! Perfect and super fast!'],
     sayAll: ['Say all the words, from start to finish!'],
     readListen: ['Listen to the story. Tap any word you want to hear again!'],
+    readSelf: ['Read it by yourself! Tap a word if you need help.'],
+    selfDone: ['Wow, you read the whole book by yourself!'],
     goodReading: ['Great reading!', 'Wonderful! You read it so well!', 'Beautiful reading!'],
     almost: ['Almost! Listen once more.'],
     levelTest: ["Let's see how much English you know! Just do your best. It's okay to guess!"],
