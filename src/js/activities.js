@@ -288,7 +288,8 @@
       const tick = setInterval(() => { if (tm.isConnected) tm.textContent = ((Date.now() - start) / 1000).toFixed(1); }, 100);
       if (sight) sayW(q); else C.ui.caption(q.w, '');
       C.replayFn = () => sayW(q);
-      const ok = await new Promise((resolve, reject) => {
+      let ok;
+      try { ok = await new Promise((resolve, reject) => {
         C.ui.board.querySelectorAll('.spd-opt').forEach((b) => (b.onclick = () => {
           const good = b.dataset.w === q.w;
           C.ui.board.querySelectorAll('.spd-opt').forEach((x) => { x.disabled = true; if (x.dataset.w === q.w) x.classList.add('good'); });
@@ -296,8 +297,7 @@
           resolve(good);
         }));
         C._rejectWait = () => reject(ABORT);
-      });
-      clearInterval(tick);
+      }); } finally { clearInterval(tick); }
       if (ok) { right++; C.stats.right++; SFX.correct(); } else { C.stats.wrong++; SFX.wrong(); }
       C.hooks.result(q.w, ok);
       if (!sight && ok) sayW(q);
