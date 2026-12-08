@@ -21,7 +21,7 @@ function createWindow() {
     height: 820,
     minWidth: 1024,
     minHeight: 700,
-    title: 'Hello Friends 화상영어',
+    title: '영어학습기',
     backgroundColor: '#fff6e5',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     autoHideMenuBar: true,

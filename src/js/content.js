@@ -192,7 +192,7 @@
     { id: 'words30', name: '단어 수집가', emoji: '🧠', desc: '단어 30개 익히기' },
     { id: 'words100', name: '단어 박사', emoji: '🎓', desc: '단어 100개 익히기' },
     { id: 'reader', name: '꼬마 독서왕', emoji: '📖', desc: '원서 5권 읽기' },
-    { id: 'talker', name: '수다쟁이', emoji: '💬', desc: '프리토킹 20번 말하기' },
+    { id: 'talker', name: '수다쟁이', emoji: '💬', desc: '선생님 질문에 20번 대답하기' },
     { id: 'plan', name: '계획 달인', emoji: '✅', desc: '오늘의 플랜 완료' },
     { id: 'rich', name: '코인 부자', emoji: '💰', desc: '코인 300개 모으기' },
     { id: 'perfect', name: '만점왕', emoji: '🌟', desc: '별 3개 수업 10번' },

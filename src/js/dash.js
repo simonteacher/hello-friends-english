@@ -89,7 +89,7 @@
       <div class="d-card"><h3>🧠 단어장</h3>
         <div class="kpis small"><div class="kpi"><b>${known}</b><span>익힘</span></div><div class="kpi"><b>${words.length - known}</b><span>배우는 중</span></div><div class="kpi"><b>${due}</b><span>복습 대기</span></div></div>
         <div class="weak">${S.weakWords(8).map((w) => `<span>${w.e} ${esc(w.w)} <small>✗${w.wrong}</small></span>`).join('') || '<small>자주 틀리는 단어가 없어요 👍</small>'}</div></div>
-      <div class="d-card"><h3>✏️ 자주 틀린 문장 <small class="muted">프리토킹에서 모아요 · 복습에 다시 나와요</small></h3>${mistakesHTML(d)}</div>
+      ${(d.mistakes || []).length ? `<div class="d-card"><h3>✏️ 자주 틀린 문장 <small class="muted">복습에 다시 나와요</small></h3>${mistakesHTML(d)}</div>` : ''}
       <div class="d-card" id="ai-note-card"><h3>🤖 AI 선생님의 분석</h3>${aiNoteHTML(d)}</div>
       <div class="d-card"><h3>🕘 최근 학습</h3>${d.history.slice(-7).reverse().map((h) => `<div class="p-row"><span>${esc(h.title || h.id)}</span><span>${'⭐'.repeat(h.stars || 0)} <small>${h.date}</small></span></div>`).join('') || '<p class="empty">아직 기록이 없어요.</p>'}</div>`;
 
@@ -106,8 +106,8 @@
       };
       $('#pe-preset').onclick = () => {
         const L = d.level;
-        const p = { 0: [], 6: [{ type: 'reading', n: 1 }, { type: 'talk', n: 1 }] };
-        for (let i = 1; i <= 5; i++) p[i] = [{ type: 'lesson', n: 1 }, { type: 'words', n: L <= 2 ? 6 : 10 }, { type: 'review', n: 1 }].concat(i % 2 ? [{ type: L >= 3 ? 'reading' : 'talk', n: 1 }] : [{ type: 'talk', n: 1 }]);
+        const p = { 0: [], 6: [{ type: 'reading', n: 1 }, { type: 'review', n: 1 }] };
+        for (let i = 1; i <= 5; i++) p[i] = [{ type: 'lesson', n: 1 }, { type: 'words', n: L <= 2 ? 6 : 10 }, { type: 'review', n: 1 }].concat(i % 2 && L >= 3 ? [{ type: 'reading', n: 1 }] : []);
         $$('.plan-edit input[data-t]').forEach((inp) => { const x = (p[+inp.dataset.d] || []).find((t) => t.type === inp.dataset.t); inp.value = x ? x.n : ''; });
         $('#pe-goal').value = L <= 2 ? 15 : L <= 4 ? 20 : 30;
       };

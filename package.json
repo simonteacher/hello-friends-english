@@ -1,8 +1,8 @@
 {
   "name": "hello-friends-english",
   "productName": "Hello Friends English",
-  "version": "2.6.3",
-  "description": "원어민 캐릭터 선생님과 함께하는 연령별 어린이 화상영어",
+  "version": "2.7.0",
+  "description": "영어학습기 - 원어민 캐릭터 선생님과 함께하는 어린이 영어 공부",
   "main": "main.js",
   "author": "Hello Friends Dad",
   "license": "MIT",
@@ -52,7 +52,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Hello Friends 화상영어"
+      "shortcutName": "영어학습기",
+      "uninstallDisplayName": "영어학습기"
     },
     "publish": [
       {

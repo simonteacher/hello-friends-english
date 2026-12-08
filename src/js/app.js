@@ -248,7 +248,7 @@
     if (type === 'ai') return APP.openAiLessons();
     if (type === 'words') return APP.openList('words');
     if (type === 'reading') return APP.openList('reading');
-    if (type === 'talk') return APP.openList('talk');
+    if (type === 'talk') return APP.openList('words'); // 프리토킹은 삭제됨
     if (type === 'show') return APP.startShow();
   };
 

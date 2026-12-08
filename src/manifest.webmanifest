@@ -1,7 +1,7 @@
 {
-  "name": "Hello Friends 화상영어",
-  "short_name": "Hello Friends",
-  "description": "원어민 선생님과 함께하는 어린이 화상영어",
+  "name": "영어학습기",
+  "short_name": "영어학습기",
+  "description": "원어민 선생님과 함께하는 어린이 영어 공부",
   "start_url": "./index.html",
   "scope": "../",
   "display": "fullscreen",

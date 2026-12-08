@@ -18,7 +18,7 @@ fs.cpSync(path.join(ROOT, 'assets'), path.join(OUT, 'assets'), {
 // 첫 화면 → 앱으로 이동
 fs.writeFileSync(path.join(OUT, 'index.html'), `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <meta http-equiv="refresh" content="0; url=src/index.html"><link rel="manifest" href="src/manifest.webmanifest">
-<title>Hello Friends 화상영어</title></head><body><a href="src/index.html">Hello Friends 화상영어 시작하기</a></body></html>`);
+<title>영어학습기</title></head><body><a href="src/index.html">영어학습기 시작하기</a></body></html>`);
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 
 // 미리 저장해 둘 파일 목록 (음성 mp3는 필요할 때 저장)

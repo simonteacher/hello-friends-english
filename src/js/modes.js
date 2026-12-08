@@ -1,4 +1,4 @@
-/* 학습 모드: 단계 수업, 자유 학습(프리토킹·단어·원서·AI 수업), 복습, 레벨 테스트, 설정 */
+/* 학습 모드: 단계 수업, 자유 학습(단어·원서·AI 수업), 복습, 레벨 테스트, 설정 */
 (function () {
   'use strict';
   const { $, $$, esc, renders } = window.APP;
@@ -53,7 +53,6 @@
     const due = S.dueWords(99).length;
     const known = Object.values(d.words).filter((w) => w.box >= 2).length;
     const tiles = [
-      { k: 'talk', e: '💬', t: '프리토킹', s: SP.AI.chatReady ? 'AI 원어민 선생님과 자유롭게 대화해요' : '연습 대화 (AI 키를 넣으면 자유 대화)', c: 't-blue' },
       { k: 'words', e: '🧠', t: '단어 학습', s: `Level ${freeLevel} 단어 ${HF.WORDS[freeLevel].length}개 · 익힌 단어 ${known}개`, c: 't-green' },
       { k: 'sight', e: '👀', t: '사이트워드', s: `Level ${freeLevel} · ${HF.SIGHT[freeLevel - 1].words.length}개 · 보자마자 읽는 단어`, c: 't-red' },
       { k: 'reading', e: '📖', t: '원서 따라 읽기', s: `Level ${freeLevel} 그림책 ${HF.READERS.filter((r) => r.level === freeLevel).length}권 · 발음 점수`, c: 't-orange' },
@@ -74,8 +73,8 @@
   };
 
   // ================= 목록 (프리토킹 주제 / 원서 / 단어 / 노래 / AI 수업) =================
-  let listKind = 'talk', listLevel = null;
-  APP.openList = (kind, level) => { listKind = kind; listLevel = level || listLevel || D().level; APP.go('list'); };
+  let listKind = 'words', listLevel = null;
+  APP.openList = (kind, level) => { if (kind === 'talk') kind = 'words'; listKind = kind; listLevel = level || listLevel || D().level; APP.go('list'); };
   renders.list = () => {
     const d = D();
     const seg = $('#list-level');
@@ -295,7 +294,6 @@
     { k: 'words', e: '📚', t: '단어', s: '주제 단어 6개 + 짝 맞추기' },
     { k: 'sight', e: '👀', t: '사이트워드', s: '이 단계 사이트워드 + 미니 이야기' },
     { k: 'story', e: '📖', t: '스토리', s: '새 이야기책 + 퀴즈·게임' },
-    { k: 'talk', e: '💬', t: '주제별 프리토킹', s: '준비 단어 → 자유 대화' },
     { k: 'game', e: '🎮', t: '영어 게임', s: '짝 맞추기·풍선·다른 것 찾기·O/X' },
     { k: 'phonics', e: '🔤', t: '파닉스', s: '소리 하나 + 소리 합쳐 읽기' },
     { k: 'sentence', e: '🧱', t: '문장 만들기', s: '문장 패턴 + 단어 카드 놀이' },
@@ -499,7 +497,7 @@
         <div class="p-row"><span>영어 자막</span>${sw('enSub')}</div>
         <div class="p-row"><span>한국어 자막<small>익숙해지면 꺼 주세요</small></span>${sw('koSub')}</div>
         <div class="p-row"><span>내 얼굴 화면 (카메라)<small>저장·전송하지 않아요</small></span>${sw('camera')}</div>
-        <div class="p-row"><span>마이크 (말하기 인식)<small>프리토킹과 '정확하게' 확인일 때만 AI 음성인식으로 보내요</small></span>${sw('mic')}</div>
+        <div class="p-row"><span>마이크 (말하기 인식)<small>'정확하게' 확인일 때만 AI 음성인식으로 보내요</small></span>${sw('mic')}</div>
         <div class="p-row"><span>효과음</span>${sw('sfx')}</div>
         <div class="p-row"><span>👀 선생님이 카메라로 보기<small>카메라 화면은 이 기기 안에서만 분석해요 · 사진은 어디에도 보내지 않아요</small></span>${sw('vision')}</div>
         <div class="p-row"><span>🎙️ 버튼 없이 대화하기<small>끄면 마이크 버튼을 눌러서 말해요</small></span>${sw('handsFree')}</div>

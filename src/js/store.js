@@ -29,17 +29,16 @@
       0: [{ type: 'reading', n: 1 }],
       1: [{ type: 'lesson', n: 1 }, { type: 'words', n: 10 }, { type: 'review', n: 1 }],
       2: [{ type: 'lesson', n: 1 }, { type: 'reading', n: 1 }, { type: 'review', n: 1 }],
-      3: [{ type: 'lesson', n: 1 }, { type: 'talk', n: 1 }, { type: 'review', n: 1 }],
+      3: [{ type: 'lesson', n: 1 }, { type: 'words', n: 10 }, { type: 'review', n: 1 }],
       4: [{ type: 'lesson', n: 1 }, { type: 'words', n: 10 }, { type: 'review', n: 1 }],
-      5: [{ type: 'lesson', n: 1 }, { type: 'reading', n: 1 }, { type: 'talk', n: 1 }],
-      6: [{ type: 'reading', n: 1 }, { type: 'talk', n: 1 }]
+      5: [{ type: 'lesson', n: 1 }, { type: 'reading', n: 1 }, { type: 'review', n: 1 }],
+      6: [{ type: 'reading', n: 1 }, { type: 'review', n: 1 }]
     }
   };
   const TASKS = {
     lesson: { name: '단계 수업', emoji: '🎓', unit: '개' },
     words: { name: '단어 학습', emoji: '🧠', unit: '단어' },
     reading: { name: '원서 따라 읽기', emoji: '📖', unit: '권' },
-    talk: { name: '프리토킹', emoji: '💬', unit: '회' },
     review: { name: '복습', emoji: '🔁', unit: '회' },
     ai: { name: 'AI 맞춤 수업', emoji: '🤖', unit: '개' }
   };
@@ -120,6 +119,14 @@
     Object.keys(def).forEach((x) => { if (d[x] === undefined) d[x] = def[x]; });
     d.settings = Object.assign(def.settings, d.settings);
     if (d.settings && d.settings.sttCheck === 'fast' && !d.settings.sttCheckSet) d.settings.sttCheck = 'auto'; // v2.5.0 기본값(빠르게) → 정확하게
+    // v2.7.0 프리토킹 기능 삭제 → 저장된 학습 플랜에서 프리토킹을 단어 학습으로 바꿔요
+    if (d.plan && d.plan.days) Object.keys(d.plan.days).forEach((k) => {
+      const t = d.plan.days[k] || [];
+      if (!t.some((x) => x.type === 'talk')) return;
+      const rest = t.filter((x) => x.type !== 'talk');
+      if (!rest.some((x) => x.type === 'words')) rest.push({ type: 'words', n: 10 });
+      d.plan.days[k] = rest;
+    });
     if (!d.lv10) { d.level = Math.min(10, Math.max(1, (d.level || 1) * 2 - 1)); d.lv10 = true; } // 5단계 → 10단계로 옮기기
     return d;
   }
